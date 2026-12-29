@@ -1,0 +1,4054 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <title>SG Geology Field Viewer</title>
+    <meta
+      name="description"
+      content="Mobile-first Leaflet GIS viewer for loading and inspecting multi-layer Singapore geology shapefiles (.zip) and GeoJSON live in the browser."
+    />
+    <meta property="og:title" content="SG Geology Field Viewer" />
+    <meta
+      property="og:description"
+      content="Mobile-first Leaflet GIS viewer for loading and inspecting multi-layer Singapore geology shapefiles (.zip) and GeoJSON live in the browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Fonts: Plus Jakarta Sans (UI) + IBM Plex Mono (Coordinates & Tabular Data) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet 1.9.4 CSS via jsDelivr CDN -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+
+    <style>
+      :root {
+        --surface: rgba(255, 255, 255, 0.94);
+        --surface-solid: #ffffff;
+        --surface-subtle: #f8fafc;
+        --surface-muted: #f1f5f9;
+        --ink: #0f172a;
+        --ink-secondary: #475569;
+        --ink-muted: #64748b;
+        --border: rgba(15, 23, 42, 0.11);
+        --border-strong: rgba(15, 23, 42, 0.18);
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-soft: rgba(37, 99, 235, 0.12);
+        --danger: #dc2626;
+        --danger-soft: rgba(220, 38, 38, 0.08);
+        --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.06);
+        --shadow-md: 0 8px 28px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.08);
+        --shadow-sheet: 0 -8px 32px rgba(15, 23, 42, 0.14);
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --radius-sheet: 20px;
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        font-family: var(--font-sans);
+        color: var(--ink);
+        background-color: #e9eef3;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Full-Viewport Map Canvas */
+      #map {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        background: #e9eef3;
+      }
+
+      @media (pointer: fine) {
+        #map {
+          cursor: crosshair;
+        }
+        #map.leaflet-dragging {
+          cursor: grabbing;
+        }
+      }
+
+      /* Leaflet Control Polish */
+      .leaflet-control-attribution {
+        font-family: var(--font-sans) !important;
+        font-size: 10px !important;
+        line-height: 1.3 !important;
+        background: rgba(255, 255, 255, 0.82) !important;
+        backdrop-filter: blur(8px);
+        color: var(--ink-secondary) !important;
+        padding: 2px 6px !important;
+        border-radius: 6px 0 0 0 !important;
+        max-width: 72vw;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .leaflet-control-attribution a {
+        color: var(--ink) !important;
+        text-decoration: none;
+      }
+
+      .leaflet-control-attribution img {
+        vertical-align: middle;
+        height: 12px !important;
+        width: 12px !important;
+        margin-right: 3px;
+      }
+
+      .leaflet-control-scale {
+        margin-left: 12px !important;
+        margin-bottom: calc(114px + var(--safe-bottom)) !important;
+      }
+
+      @media (min-width: 1024px) {
+        .leaflet-control-scale {
+          margin-bottom: 52px !important;
+        }
+      }
+
+      .leaflet-control-scale-line {
+        font-family: var(--font-mono) !important;
+        font-size: 10px !important;
+        font-variant-numeric: tabular-nums;
+        background: rgba(255, 255, 255, 0.88) !important;
+        border: 1.5px solid var(--ink) !important;
+        border-top: none !important;
+        color: var(--ink) !important;
+        padding: 1px 5px !important;
+        text-shadow: none !important;
+      }
+
+      /* Pulsing Live GPS Blue Dot Marker */
+      .gps-marker-wrap {
+        position: relative;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .gps-pulse-ring {
+        position: absolute;
+        inset: -8px;
+        border-radius: 50%;
+        background: rgba(37, 99, 235, 0.32);
+        animation: gpsPulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        pointer-events: none;
+      }
+
+      .gps-core-dot {
+        position: relative;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #2563eb;
+        border: 2.5px solid #ffffff;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.55);
+      }
+
+      @keyframes gpsPulse {
+        0% {
+          transform: scale(0.55);
+          opacity: 0.9;
+        }
+        75% {
+          transform: scale(1.85);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1.85);
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .gps-pulse-ring {
+          animation: none;
+          opacity: 0.35;
+          transform: scale(1.1);
+        }
+      }
+
+      /* Top Floating Controls (Compact, Single Row) */
+      .top-bar {
+        position: fixed;
+        top: calc(10px + var(--safe-top));
+        left: calc(12px + var(--safe-left));
+        right: calc(12px + var(--safe-right));
+        z-index: 400;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .brand-group {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .brand-box {
+        display: inline-flex;
+        align-items: center;
+        height: 44px;
+        padding: 0 13px;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .search-toggle-btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 44px;
+        min-width: 44px;
+        padding: 0 12px;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease), border-color 150ms var(--ease),
+          color 150ms var(--ease);
+      }
+
+      .search-toggle-btn:hover {
+        background: var(--surface-solid);
+        border-color: var(--border-strong);
+      }
+
+      .search-toggle-btn.has-pin {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .search-toggle-label {
+        display: none;
+      }
+
+      @media (min-width: 768px) {
+        .search-toggle-label {
+          display: inline;
+        }
+      }
+
+      .quick-clear-pin-btn {
+        appearance: none;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        color: var(--ink-secondary);
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .quick-clear-pin-btn.visible {
+        display: inline-flex;
+      }
+
+      .quick-clear-pin-btn:hover {
+        background: var(--danger-soft);
+        color: var(--danger);
+        border-color: rgba(220, 38, 38, 0.25);
+      }
+
+      /* Collapsible Top Search Overlay */
+      .search-panel {
+        position: fixed;
+        top: calc(10px + var(--safe-top));
+        left: calc(12px + var(--safe-left));
+        right: calc(12px + var(--safe-right));
+        z-index: 460;
+        max-width: 520px;
+        margin: 0 auto;
+        opacity: 0;
+        transform: translateY(-10px) scale(0.98);
+        pointer-events: none;
+        transition: opacity 160ms var(--ease), transform 180ms var(--ease);
+      }
+
+      .search-panel.open {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        pointer-events: auto;
+      }
+
+      @media (min-width: 1024px) {
+        .search-panel {
+          margin: 0;
+          left: calc(12px + var(--safe-left));
+          right: auto;
+          width: 460px;
+        }
+      }
+
+      .search-bar-box {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 48px;
+        padding: 0 6px;
+        background: var(--surface-solid);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+      }
+
+      .search-bar-box:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
+      }
+
+      .search-action-icon {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .search-action-icon:hover {
+        background: var(--surface-muted);
+        color: var(--ink);
+      }
+
+      .search-input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 40px;
+        border: none;
+        background: transparent;
+        font-family: var(--font-sans);
+        font-size: 14px;
+        color: var(--ink);
+        padding: 0 4px;
+        outline: none !important;
+      }
+
+      .search-input::placeholder {
+        color: var(--ink-muted);
+      }
+
+      .search-clear-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .search-clear-btn.visible {
+        display: inline-flex;
+      }
+
+      .search-clear-btn:hover {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .search-results {
+        margin-top: 6px;
+        background: var(--surface-solid);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+        max-height: min(52dvh, 340px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        display: none;
+      }
+
+      .search-results.visible {
+        display: block;
+      }
+
+      .search-result-item {
+        width: 100%;
+        appearance: none;
+        border: none;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+        background: transparent;
+        padding: 11px 14px;
+        text-align: left;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        transition: background-color 120ms var(--ease);
+      }
+
+      .search-result-item:last-child {
+        border-bottom: none;
+      }
+
+      .search-result-item:hover,
+      .search-result-item.active {
+        background: var(--surface-subtle);
+      }
+
+      .search-result-title {
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink);
+        line-height: 1.3;
+      }
+
+      .search-result-sub {
+        font-family: var(--font-sans);
+        font-size: 12px;
+        color: var(--ink-muted);
+        line-height: 1.35;
+      }
+
+      .search-result-sub.mono {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .search-status-row {
+        padding: 12px 14px;
+        font-size: 12.5px;
+        color: var(--ink-muted);
+      }
+
+      /* Temporary Search Pin Marker & Popup */
+      .search-pin-wrap {
+        width: 30px;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
+      }
+
+      .leaflet-popup-content-wrapper {
+        border-radius: var(--radius-md) !important;
+        box-shadow: var(--shadow-md) !important;
+        border: 1px solid var(--border);
+        padding: 0 !important;
+      }
+
+      .leaflet-popup-content {
+        margin: 12px 14px !important;
+        font-family: var(--font-sans) !important;
+        color: var(--ink) !important;
+        min-width: 190px;
+      }
+
+      .pin-popup-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--ink);
+        line-height: 1.3;
+        margin: 0 0 4px;
+      }
+
+      .pin-popup-addr {
+        font-size: 12px;
+        color: var(--ink-secondary);
+        line-height: 1.35;
+        margin: 0 0 6px;
+      }
+
+      .pin-popup-coords {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-muted);
+        line-height: 1.5;
+        margin: 0 0 8px;
+      }
+
+      .pin-popup-clear {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+      }
+
+      .pin-popup-clear:hover {
+        background: var(--danger-soft);
+        color: var(--danger);
+        border-color: rgba(220, 38, 38, 0.25);
+      }
+
+      .basemap-switcher {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        height: 44px;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        flex-shrink: 0;
+      }
+
+      .basemap-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--ink-secondary);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease), color 150ms var(--ease);
+      }
+
+      .basemap-btn:hover {
+        color: var(--ink);
+        background: rgba(15, 23, 42, 0.05);
+      }
+
+      .basemap-btn.active {
+        background: var(--ink);
+        color: #ffffff;
+      }
+
+      .basemap-btn:focus-visible,
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      @media (min-width: 640px) {
+        .basemap-btn {
+          font-size: 13px;
+          padding: 0 13px;
+        }
+      }
+
+      /* Live WGS84 Coordinate Readout */
+      .coord-hud {
+        position: fixed;
+        left: calc(12px + var(--safe-left));
+        bottom: calc(74px + var(--safe-bottom));
+        z-index: 400;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 11px;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        box-shadow: var(--shadow-sm);
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 150ms var(--ease), transform 120ms var(--ease);
+      }
+
+      .coord-hud:hover {
+        border-color: var(--border-strong);
+      }
+
+      .coord-hud:active {
+        transform: scale(0.98);
+      }
+
+      .coord-text {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .coord-source {
+        font-family: var(--font-sans);
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      @media (min-width: 1024px) {
+        .coord-hud {
+          bottom: 14px;
+        }
+      }
+
+      /* Right Thumb-Zone Map Controls (Zoom + Prominent Locate Me GPS) */
+      .map-right-controls {
+        position: fixed;
+        right: calc(12px + var(--safe-right));
+        bottom: calc(74px + var(--safe-bottom));
+        z-index: 400;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      @media (min-width: 1024px) {
+        .map-right-controls {
+          bottom: 24px;
+          right: 16px;
+        }
+      }
+
+      .zoom-group {
+        display: none;
+        flex-direction: column;
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+      }
+
+      @media (min-width: 768px) {
+        .zoom-group {
+          display: flex;
+        }
+      }
+
+      .zoom-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink);
+        cursor: pointer;
+        transition: background-color 140ms var(--ease);
+      }
+
+      .zoom-btn:hover {
+        background: var(--surface-muted);
+      }
+
+      .zoom-btn + .zoom-btn {
+        border-top: 1px solid var(--border);
+      }
+
+      .locate-btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface-solid);
+        color: var(--ink);
+        height: 48px;
+        padding: 0 14px;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease), color 150ms var(--ease),
+          border-color 150ms var(--ease), transform 120ms var(--ease);
+      }
+
+      .locate-btn:hover {
+        background: var(--surface-subtle);
+      }
+
+      .locate-btn:active {
+        transform: scale(0.97);
+      }
+
+      .locate-btn.locating {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .locate-btn.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .locate-btn.active:hover {
+        background: var(--accent-hover);
+      }
+
+      .locate-btn svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+      }
+
+      .locate-btn.locating svg {
+        animation: spinSlow 1.2s linear infinite;
+      }
+
+      @keyframes spinSlow {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* Bottom Primary Action Dock */
+      .bottom-dock {
+        position: fixed;
+        left: calc(12px + var(--safe-left));
+        right: calc(12px + var(--safe-right));
+        bottom: calc(14px + var(--safe-bottom));
+        z-index: 410;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .dock-btn {
+        pointer-events: auto;
+        appearance: none;
+        height: 48px;
+        padding: 0 16px;
+        border-radius: var(--radius-md);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms var(--ease), transform 120ms var(--ease),
+          border-color 150ms var(--ease), color 150ms var(--ease);
+      }
+
+      .dock-btn:active {
+        transform: scale(0.98);
+      }
+
+      .dock-btn-primary {
+        background: var(--ink);
+        color: #ffffff;
+        border: 1px solid var(--ink);
+        box-shadow: var(--shadow-md);
+        flex: 1 1 auto;
+        max-width: 280px;
+      }
+
+      .dock-btn-primary:hover {
+        background: #1e293b;
+      }
+
+      .dock-btn-secondary {
+        background: var(--surface-solid);
+        color: var(--ink);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-md);
+      }
+
+      .dock-btn-secondary:hover {
+        background: var(--surface-subtle);
+      }
+
+      .dock-btn-secondary.open {
+        border-color: var(--ink);
+        background: var(--surface-muted);
+      }
+
+      .dock-btn svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+
+      .layer-count-text {
+        color: var(--ink-muted);
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      @media (max-width: 410px) {
+        .dock-btn {
+          padding: 0 11px;
+          font-size: 12.5px;
+          gap: 6px;
+        }
+        .brand-box {
+          padding: 0 9px;
+          font-size: 12.5px;
+        }
+        .search-toggle-btn {
+          padding: 0;
+          width: 40px;
+          min-width: 40px;
+        }
+        .quick-clear-pin-btn {
+          width: 40px;
+        }
+        .basemap-btn {
+          padding: 0 7px;
+          font-size: 11px;
+        }
+      }
+
+      /* Backdrop for Mobile Sheets */
+      .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 490;
+        background: rgba(15, 23, 42, 0.34);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms var(--ease);
+      }
+
+      .sheet-backdrop.visible {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      @media (min-width: 1024px) {
+        .sheet-backdrop {
+          display: none;
+        }
+      }
+
+      /* Layer Drawer Bottom Sheet (Mobile) / Floating Right Panel (Desktop) */
+      .layer-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 520;
+        background: var(--surface-solid);
+        border-top: 1px solid var(--border);
+        border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+        box-shadow: var(--shadow-sheet);
+        display: flex;
+        flex-direction: column;
+        max-height: 76dvh;
+        padding-bottom: var(--safe-bottom);
+        transform: translateY(104%);
+        transition: transform 200ms var(--ease);
+        will-change: transform;
+      }
+
+      .layer-drawer.open {
+        transform: translateY(0);
+      }
+
+      @media (min-width: 1024px) {
+        .layer-drawer {
+          top: 66px;
+          right: 16px;
+          left: auto;
+          bottom: auto;
+          width: 376px;
+          max-height: calc(100dvh - 150px);
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-md);
+          padding-bottom: 0;
+          transform: translateX(calc(100% + 28px));
+        }
+
+        .layer-drawer.open {
+          transform: translateX(0);
+        }
+      }
+
+      .sheet-handle-row {
+        display: flex;
+        justify-content: center;
+        padding: 10px 0 4px;
+        flex-shrink: 0;
+      }
+
+      .sheet-handle {
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.18);
+      }
+
+      @media (min-width: 1024px) {
+        .sheet-handle-row {
+          display: none;
+        }
+      }
+
+      .sheet-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px 12px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      @media (min-width: 1024px) {
+        .sheet-header {
+          padding: 14px 16px 12px;
+        }
+      }
+
+      .sheet-title-group {
+        min-width: 0;
+      }
+
+      .sheet-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        line-height: 1.25;
+      }
+
+      .sheet-subtitle {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sheet-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .text-action-btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--surface-subtle);
+        color: var(--ink-secondary);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
+        height: 36px;
+        padding: 0 11px;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease),
+          border-color 140ms var(--ease);
+      }
+
+      .text-action-btn:hover:not(:disabled) {
+        background: var(--surface-muted);
+        color: var(--ink);
+        border-color: var(--border-strong);
+      }
+
+      .text-action-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .icon-close-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--radius-sm);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .icon-close-btn:hover {
+        background: var(--surface-muted);
+        color: var(--ink);
+      }
+
+      .layer-list {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        flex: 1 1 auto;
+        padding: 4px 16px 12px;
+      }
+
+      .empty-layers {
+        padding: 28px 8px 24px;
+        text-align: center;
+      }
+
+      .empty-layers-title {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .empty-layers-desc {
+        margin: 0 auto 18px;
+        max-width: 300px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink-muted);
+      }
+
+      .empty-load-btn {
+        appearance: none;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        height: 44px;
+        padding: 0 18px;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: background-color 150ms var(--ease);
+      }
+
+      .empty-load-btn:hover {
+        background: #1e293b;
+      }
+
+      .layer-item {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .layer-item:last-child {
+        border-bottom: none;
+      }
+
+      .layer-row-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .layer-check-label {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        margin-left: -6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .layer-checkbox {
+        width: 19px;
+        height: 19px;
+        margin: 0;
+        accent-color: var(--ink);
+        cursor: pointer;
+      }
+
+      /* Geometry-Aware Color Swatch (clickable to recolor) */
+      .swatch-wrap {
+        position: relative;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border-radius: 6px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        cursor: pointer;
+      }
+
+      .swatch-color-input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+      }
+
+      .swatch-polygon {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        border: 2px solid currentColor;
+      }
+
+      .swatch-line {
+        width: 18px;
+        height: 3.5px;
+        border-radius: 99px;
+        transform: rotate(-28deg);
+      }
+
+      .swatch-point {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid #ffffff;
+        box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.35);
+      }
+
+      .layer-info {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .layer-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.3;
+      }
+
+      .layer-meta {
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .layer-item.hidden-layer .layer-name {
+        color: var(--ink-muted);
+      }
+
+      .layer-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .layer-icon-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--radius-sm);
+        color: var(--ink-secondary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .layer-icon-btn:hover {
+        background: var(--surface-muted);
+        color: var(--ink);
+      }
+
+      .layer-remove-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        height: 36px;
+        padding: 0 8px;
+        border-radius: var(--radius-sm);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .layer-remove-btn:hover {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      /* Opacity Slider Row */
+      .layer-opacity-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+        padding-left: 34px;
+      }
+
+      .opacity-label {
+        font-size: 12px;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+
+      .opacity-slider {
+        flex: 1 1 auto;
+        height: 28px;
+        margin: 0;
+        accent-color: var(--ink);
+        cursor: pointer;
+      }
+
+      .opacity-value {
+        width: 36px;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-secondary);
+      }
+
+      .drawer-footer {
+        padding: 12px 16px;
+        border-top: 1px solid var(--border);
+        background: var(--surface-subtle);
+        border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+        flex-shrink: 0;
+      }
+
+      .drawer-add-btn {
+        width: 100%;
+        height: 44px;
+        appearance: none;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-solid);
+        color: var(--ink);
+        border-radius: var(--radius-md);
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+      }
+
+      .drawer-add-btn:hover {
+        background: var(--surface-muted);
+        border-color: var(--ink);
+      }
+
+      /* Feature Attribute Inspector Bottom Sheet */
+      .inspector-sheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 540;
+        background: var(--surface-solid);
+        border-top: 1px solid var(--border);
+        border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+        box-shadow: var(--shadow-sheet);
+        display: flex;
+        flex-direction: column;
+        max-height: 54dvh;
+        padding-bottom: var(--safe-bottom);
+        transform: translateY(106%);
+        transition: transform 200ms var(--ease);
+        will-change: transform;
+      }
+
+      .inspector-sheet.open {
+        transform: translateY(0);
+      }
+
+      @media (min-width: 1024px) {
+        .inspector-sheet {
+          left: 16px;
+          right: auto;
+          bottom: 58px;
+          width: 400px;
+          max-height: 56dvh;
+          border: 1px solid var(--border);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-md);
+          padding-bottom: 0;
+          transform: translateY(calc(100% + 80px));
+        }
+
+        .inspector-sheet.open {
+          transform: translateY(0);
+        }
+      }
+
+      .inspector-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 16px 12px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      @media (min-width: 1024px) {
+        .inspector-header {
+          padding: 14px 16px 12px;
+        }
+      }
+
+      .inspector-title-wrap {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+
+      .inspector-title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        line-height: 1.3;
+        word-break: break-word;
+      }
+
+      .inspector-meta {
+        margin-top: 4px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      .inspector-color-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+
+      .inspector-coord-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 16px;
+        background: var(--surface-subtle);
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-secondary);
+        flex-shrink: 0;
+      }
+
+      .inspector-body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        flex: 1 1 auto;
+        padding: 4px 16px 16px;
+      }
+
+      .attr-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .attr-row {
+        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      }
+
+      .attr-row:last-child {
+        border-bottom: none;
+      }
+
+      .attr-key {
+        padding: 10px 12px 10px 0;
+        width: 42%;
+        vertical-align: top;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        word-break: break-word;
+      }
+
+      .attr-val {
+        padding: 10px 0;
+        vertical-align: top;
+        font-size: 13px;
+        color: var(--ink);
+        word-break: break-word;
+        line-height: 1.45;
+      }
+
+      .attr-val.is-number {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .attr-val.is-empty {
+        color: var(--ink-muted);
+      }
+
+      .attr-empty-msg {
+        padding: 20px 0;
+        font-size: 13px;
+        color: var(--ink-muted);
+        text-align: center;
+      }
+
+      /* Loading & Status Toast */
+      .toast {
+        position: fixed;
+        top: calc(64px + var(--safe-top));
+        left: 50%;
+        z-index: 600;
+        max-width: calc(100vw - 24px);
+        padding: 10px 14px;
+        border-radius: var(--radius-md);
+        background: var(--ink);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 500;
+        box-shadow: var(--shadow-md);
+        transform: translate(-50%, -14px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 160ms var(--ease), transform 180ms var(--ease);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .toast.visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      .toast.error {
+        background: #991b1b;
+      }
+
+      /* Desktop Drag-and-Drop Overlay */
+      .drop-overlay {
+        position: fixed;
+        inset: 12px;
+        z-index: 700;
+        border-radius: var(--radius-lg);
+        border: 2px dashed var(--accent);
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(8px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 150ms var(--ease);
+      }
+
+      .drop-overlay.visible {
+        opacity: 1;
+      }
+
+      .drop-overlay-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .drop-overlay-sub {
+        font-size: 13px;
+        color: var(--ink-secondary);
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Full-Screen Leaflet Map Container -->
+    <div id="map" role="application" aria-label="Singapore Geology Interactive Map"></div>
+
+    <!-- Hidden File Input for Shapefile (.zip) & GeoJSON -->
+    <input
+      id="file-input"
+      class="sr-only"
+      type="file"
+      accept=".zip,.geojson,.json,application/zip,application/x-zip-compressed,application/geo+json,application/json"
+      multiple
+    />
+
+    <!-- Top Floating Bar: Brand + Collapsible Search Trigger + Basemap Switcher -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-box">SG Geology</div>
+        <button
+          type="button"
+          id="search-toggle-btn"
+          class="search-toggle-btn"
+          aria-label="Search Singapore location or coordinates"
+          aria-expanded="false"
+          aria-controls="search-panel"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7.5"></circle>
+            <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+          </svg>
+          <span class="search-toggle-label">Search</span>
+        </button>
+        <button
+          type="button"
+          id="quick-clear-pin-btn"
+          class="quick-clear-pin-btn"
+          title="Clear search pin"
+          aria-label="Clear search pin"
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="basemap-switcher" role="group" aria-label="Basemap switcher">
+        <button
+          type="button"
+          class="basemap-btn active"
+          data-basemap="onemap"
+          aria-pressed="true"
+        >
+          OneMap SG
+        </button>
+        <button
+          type="button"
+          class="basemap-btn"
+          data-basemap="satellite"
+          aria-pressed="false"
+        >
+          Satellite
+        </button>
+        <button
+          type="button"
+          class="basemap-btn"
+          data-basemap="osm"
+          aria-pressed="false"
+        >
+          OSM
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Manual Location Search (OneMap SG + WGS84 / SVY21 Coordinates) -->
+    <div id="search-panel" class="search-panel" role="search" aria-hidden="true">
+      <div class="search-bar-box">
+        <button
+          type="button"
+          id="search-collapse-btn"
+          class="search-action-icon"
+          aria-label="Collapse search bar"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <input
+          id="search-input"
+          class="search-input"
+          type="text"
+          inputmode="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="SG address, postal, MRT, or lat, lng / SVY21"
+          aria-label="Search Singapore address, postal code, landmark, or WGS84 and SVY21 coordinates"
+        />
+        <button
+          type="button"
+          id="search-clear-btn"
+          class="search-clear-btn"
+          title="Clear search and reset pin"
+          aria-label="Clear search and reset pin"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div
+        id="search-results"
+        class="search-results"
+        role="listbox"
+        aria-label="Location search results"
+      ></div>
+    </div>
+
+    <!-- Live WGS84 Coordinate Readout (Tap to Copy) -->
+    <button
+      type="button"
+      id="coord-hud"
+      class="coord-hud"
+      title="Tap to copy WGS84 coordinates"
+      aria-label="Live WGS84 coordinates, tap to copy"
+    >
+      <span id="coord-text" class="coord-text">1.35210° N, 103.81980° E</span>
+      <span aria-hidden="true" class="coord-source">·</span>
+      <span id="coord-source" class="coord-source">Center</span>
+    </button>
+
+    <!-- Right Thumb-Zone Controls: Zoom (Desktop) + Prominent Live GPS Button -->
+    <div class="map-right-controls">
+      <div class="zoom-group" aria-label="Map zoom controls">
+        <button type="button" id="zoom-in-btn" class="zoom-btn" aria-label="Zoom in">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <button type="button" id="zoom-out-btn" class="zoom-btn" aria-label="Zoom out">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        id="locate-btn"
+        class="locate-btn"
+        aria-label="Locate Me using live GPS"
+        aria-pressed="false"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="3.5"></circle>
+          <path d="M12 2v3.5"></path>
+          <path d="M12 18.5V22"></path>
+          <path d="M2 12h3.5"></path>
+          <path d="M18.5 12H22"></path>
+          <circle cx="12" cy="12" r="7.5" stroke-opacity="0.35"></circle>
+        </svg>
+        <span id="locate-label">Locate Me</span>
+      </button>
+    </div>
+
+    <!-- Bottom Action Dock: Load Shapefile / GeoJSON + Layer Drawer Trigger -->
+    <nav class="bottom-dock" aria-label="Primary geology tools">
+      <button type="button" id="load-file-btn" class="dock-btn dock-btn-primary">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span>Load Shapefile (.zip) / GeoJSON</span>
+      </button>
+
+      <button
+        type="button"
+        id="layers-toggle-btn"
+        class="dock-btn dock-btn-secondary"
+        aria-expanded="false"
+        aria-controls="layer-drawer"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.1"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+        <span>Layers</span>
+        <span id="layers-count-label" class="layer-count-text">· 0</span>
+      </button>
+    </nav>
+
+    <!-- Mobile Backdrop -->
+    <div id="sheet-backdrop" class="sheet-backdrop" aria-hidden="true"></div>
+
+    <!-- Dynamic Layer Controls Bottom Sheet / Drawer -->
+    <aside
+      id="layer-drawer"
+      class="layer-drawer"
+      role="dialog"
+      aria-label="Geology layers drawer"
+      aria-hidden="true"
+    >
+      <div class="sheet-handle-row" aria-hidden="true">
+        <div class="sheet-handle"></div>
+      </div>
+
+      <div class="sheet-header">
+        <div class="sheet-title-group">
+          <h2 class="sheet-title">Geology Layers</h2>
+          <p id="drawer-subtitle" class="sheet-subtitle">No layers loaded</p>
+        </div>
+
+        <div class="sheet-header-actions">
+          <button type="button" id="turn-all-off-btn" class="text-action-btn" disabled>
+            Turn All Off
+          </button>
+          <button
+            type="button"
+            id="close-drawer-btn"
+            class="icon-close-btn"
+            aria-label="Close layers drawer"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="layer-list" class="layer-list"></div>
+
+      <div id="drawer-footer" class="drawer-footer" style="display: none">
+        <button type="button" id="drawer-add-btn" class="drawer-add-btn">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Load Another Shapefile (.zip) / GeoJSON</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Tap-to-Inspect Feature Attributes Bottom Sheet -->
+    <section
+      id="inspector-sheet"
+      class="inspector-sheet"
+      role="dialog"
+      aria-label="Feature attributes inspector"
+      aria-hidden="true"
+    >
+      <div class="sheet-handle-row" aria-hidden="true">
+        <div class="sheet-handle"></div>
+      </div>
+
+      <div class="inspector-header">
+        <div class="inspector-title-wrap">
+          <h2 id="inspector-title" class="inspector-title">Feature</h2>
+          <div id="inspector-meta" class="inspector-meta"></div>
+        </div>
+
+        <div class="sheet-header-actions">
+          <button type="button" id="copy-attrs-btn" class="text-action-btn">
+            Copy
+          </button>
+          <button
+            type="button"
+            id="close-inspector-btn"
+            class="icon-close-btn"
+            aria-label="Close attribute inspector"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="inspector-coord-bar" class="inspector-coord-bar">
+        <span id="inspector-coord-val">1.35210° N, 103.81980° E</span>
+        <span>WGS84</span>
+      </div>
+
+      <div id="inspector-body" class="inspector-body"></div>
+    </section>
+
+    <!-- Feedback Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Desktop Drag-and-Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+      <div class="drop-overlay-title">Drop Shapefile (.zip) or GeoJSON</div>
+      <div class="drop-overlay-sub">Files are parsed locally in your browser</div>
+    </div>
+
+    <!-- Leaflet 1.9.4 JS via jsDelivr CDN -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+
+    <!-- shpjs 6.2.0 via jsDelivr CDN (Browser Shapefile .zip Parser with proj4) -->
+    <script src="https://cdn.jsdelivr.net/npm/shpjs@6.2.0/dist/shp.min.js"></script>
+
+    <!-- proj4js via jsDelivr CDN (WGS84 <-> Singapore SVY21 / EPSG:3414) -->
+    <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js"></script>
+
+    <script>
+      (function () {
+        "use strict";
+
+        // Register official Singapore SVY21 (EPSG:3414) projection in proj4js
+        if (typeof window.proj4 === "function") {
+          window.proj4.defs(
+            "EPSG:3414",
+            "+proj=tmerc +lat_0=1.366666666666667 +lon_0=103.8333333333333 +k=1 +x_0=28001.642 +y_0=38744.572 +ellps=WGS84 +units=m +no_defs"
+          );
+        }
+
+        /* =====================================================================
+           1. Configuration & Geological Cartography Palette
+           ===================================================================== */
+        const SINGAPORE_CENTER = [1.3521, 103.8198];
+        const DEFAULT_ZOOM = 12;
+        const DEFAULT_OPACITY = 0.6;
+
+        // Distinct, high-contrast geological map colors legible over OneMap & Satellite
+        const GEO_PALETTE = [
+          "#c2410c", // Bukit Timah Terracotta / Sienna
+          "#0369a1", // Jurong Marine Cobalt
+          "#b45309", // Old Alluvium Ochre
+          "#0f766e", // Kallang Serpentine Teal
+          "#7e22ce", // Porphyry Plum
+          "#be123c", // Fault Crimson
+          "#15803d", // Chlorite Green
+          "#4338ca", // Deep Slate Indigo
+          "#a16207", // Sandstone Gold
+          "#0e7490", // Coastal Cyan
+          "#9a3412", // Ironstone Rust
+          "#6d28d9"  // Metamorphic Violet
+        ];
+
+        // Pre-configured local geology GeoJSON layers loaded automatically on startup
+        // Listed bottom-to-top (formations beneath structural lines and joint points)
+        const PRESET_DATA_LAYERS = [
+          { url: "./data/bedrock.geojson", name: "Bedrock", color: "#c2410c", opacity: DEFAULT_OPACITY },
+          { url: "./data/engineering.geojson", name: "Engineering", color: "#0369a1", opacity: DEFAULT_OPACITY },
+          { url: "./data/superficial.geojson", name: "Superficial", color: "#b45309", opacity: DEFAULT_OPACITY },
+          { url: "./data/artificial.geojson", name: "Artificial", color: "#0f766e", opacity: DEFAULT_OPACITY },
+          { url: "./data/folds_faults.geojson", name: "Folds & Faults", color: "#be123c", opacity: DEFAULT_OPACITY },
+          { url: "./data/joints.geojson", name: "Joints", color: "#7e22ce", opacity: DEFAULT_OPACITY }
+        ];
+
+        const PRIMARY_FIELD_CANDIDATES = [
+          "FORMATION",
+          "FM_NAME",
+          "UNIT",
+          "UNIT_NAME",
+          "GEOL_UNIT",
+          "LITHOLOGY",
+          "LITH",
+          "ROCK_TYPE",
+          "ROCK_UNIT",
+          "GEOLOGY",
+          "STRATIGRAPHY",
+          "FAULT_NAME",
+          "FAULT_TYPE",
+          "FOLD_TYPE",
+          "STRUCTURE",
+          "JOINT_SET",
+          "NAME",
+          "LABEL",
+          "TITLE",
+          "DESCRIPTION",
+          "DESC",
+          "CODE",
+          "SYMBOL",
+          "TYPE"
+        ];
+
+        /* =====================================================================
+           2. Map Initialization (preferCanvas: true for smooth mobile rendering)
+           ===================================================================== */
+        const canvasRenderer = L.canvas({
+          padding: 0.5,
+          tolerance: 10 // Generous 10px touch hit tolerance for polylines & points
+        });
+
+        const map = L.map("map", {
+          center: SINGAPORE_CENTER,
+          zoom: DEFAULT_ZOOM,
+          preferCanvas: true,
+          zoomControl: false,
+          tapTolerance: 15
+        });
+
+        L.control
+          .scale({
+            position: "bottomleft",
+            metric: true,
+            imperial: false,
+            maxWidth: 110
+          })
+          .addTo(map);
+
+        // Basemaps: OneMap Singapore (Default), Esri Satellite, OpenStreetMap
+        const basemaps = {
+          onemap: L.tileLayer(
+            "https://www.onemap.gov.sg/maps/tiles/Default/{z}/{x}/{y}.png",
+            {
+              minZoom: 10,
+              minNativeZoom: 11,
+              maxZoom: 19,
+              maxNativeZoom: 19,
+              detectRetina: true,
+              attribution:
+                '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" alt="OneMap"/>' +
+                '<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a> &copy; ' +
+                '<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">SLA</a>'
+            }
+          ),
+          satellite: L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            {
+              maxZoom: 19,
+              attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"
+            }
+          ),
+          osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution:
+              '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+          })
+        };
+
+        let activeBasemapKey = "onemap";
+        basemaps.onemap.addTo(map);
+
+        /* =====================================================================
+           3. Application State
+           ===================================================================== */
+        const state = {
+          layers: [], // { id, name, color, opacity, visible, geomKind, featureCount, reprojectedFromSvy21, leafletLayer }
+          colorCursor: 0,
+          nextLayerId: 1,
+          drawerOpen: false,
+          selected: null, // { layerRecord, featureLayer, feature, latlng, index }
+          gps: {
+            watchId: null,
+            active: false,
+            following: false,
+            marker: null,
+            accuracyCircle: null,
+            lastLatLng: null,
+            accuracy: null
+          },
+          search: {
+            open: false,
+            pinMarker: null,
+            results: [],
+            activeIndex: -1,
+            debounceTimer: null,
+            abortController: null
+          },
+          lastCoord: { lat: SINGAPORE_CENTER[0], lng: SINGAPORE_CENTER[1], source: "Center" }
+        };
+
+        /* =====================================================================
+           4. DOM References
+           ===================================================================== */
+        const els = {
+          fileInput: document.getElementById("file-input"),
+          loadFileBtn: document.getElementById("load-file-btn"),
+          drawerAddBtn: document.getElementById("drawer-add-btn"),
+          layersToggleBtn: document.getElementById("layers-toggle-btn"),
+          layersCountLabel: document.getElementById("layers-count-label"),
+          layerDrawer: document.getElementById("layer-drawer"),
+          drawerSubtitle: document.getElementById("drawer-subtitle"),
+          layerList: document.getElementById("layer-list"),
+          drawerFooter: document.getElementById("drawer-footer"),
+          turnAllOffBtn: document.getElementById("turn-all-off-btn"),
+          closeDrawerBtn: document.getElementById("close-drawer-btn"),
+          sheetBackdrop: document.getElementById("sheet-backdrop"),
+          inspectorSheet: document.getElementById("inspector-sheet"),
+          inspectorTitle: document.getElementById("inspector-title"),
+          inspectorMeta: document.getElementById("inspector-meta"),
+          inspectorCoordVal: document.getElementById("inspector-coord-val"),
+          inspectorBody: document.getElementById("inspector-body"),
+          closeInspectorBtn: document.getElementById("close-inspector-btn"),
+          copyAttrsBtn: document.getElementById("copy-attrs-btn"),
+          locateBtn: document.getElementById("locate-btn"),
+          locateLabel: document.getElementById("locate-label"),
+          zoomInBtn: document.getElementById("zoom-in-btn"),
+          zoomOutBtn: document.getElementById("zoom-out-btn"),
+          coordHud: document.getElementById("coord-hud"),
+          coordText: document.getElementById("coord-text"),
+          coordSource: document.getElementById("coord-source"),
+          searchToggleBtn: document.getElementById("search-toggle-btn"),
+          quickClearPinBtn: document.getElementById("quick-clear-pin-btn"),
+          searchPanel: document.getElementById("search-panel"),
+          searchCollapseBtn: document.getElementById("search-collapse-btn"),
+          searchInput: document.getElementById("search-input"),
+          searchClearBtn: document.getElementById("search-clear-btn"),
+          searchResults: document.getElementById("search-results"),
+          toast: document.getElementById("toast"),
+          dropOverlay: document.getElementById("drop-overlay"),
+          basemapBtns: document.querySelectorAll(".basemap-btn")
+        };
+
+        /* =====================================================================
+           5. Utility Helpers (Formatting, Toast, SVY21 Fallback)
+           ===================================================================== */
+        let toastTimer = null;
+
+        function showToast(message, isError) {
+          clearTimeout(toastTimer);
+          els.toast.textContent = message;
+          els.toast.classList.toggle("error", Boolean(isError));
+          els.toast.classList.add("visible");
+          toastTimer = setTimeout(function () {
+            els.toast.classList.remove("visible");
+          }, isError ? 4200 : 2800);
+        }
+
+        function formatWGS84(lat, lng) {
+          const latDir = lat >= 0 ? "N" : "S";
+          const lngDir = lng >= 0 ? "E" : "W";
+          return (
+            Math.abs(lat).toFixed(5) +
+            "° " +
+            latDir +
+            ", " +
+            Math.abs(lng).toFixed(5) +
+            "° " +
+            lngDir
+          );
+        }
+
+        function updateCoordHUD(lat, lng, source) {
+          state.lastCoord = { lat: lat, lng: lng, source: source };
+          els.coordText.textContent = formatWGS84(lat, lng);
+          els.coordSource.textContent = source;
+        }
+
+        function cleanLayerName(rawName) {
+          if (!rawName) return "Geology Layer " + state.nextLayerId;
+          return rawName
+            .replace(/\.(zip|geojson|json|shp)$/i, "")
+            .replace(/^.*[\\/]/, "")
+            .replace(/[_]+/g, " ")
+            .trim() || "Geology Layer " + state.nextLayerId;
+        }
+
+        function detectGeometryKind(geojson) {
+          let polys = 0;
+          let lines = 0;
+          let points = 0;
+
+          const features = geojson.features || [];
+          for (let i = 0; i < features.length; i++) {
+            const g = features[i] && features[i].geometry;
+            if (!g) continue;
+            const t = g.type;
+            if (t === "Polygon" || t === "MultiPolygon") polys++;
+            else if (t === "LineString" || t === "MultiLineString") lines++;
+            else if (t === "Point" || t === "MultiPoint") points++;
+          }
+
+          if (polys >= lines && polys >= points && polys > 0) return "Polygon";
+          if (lines >= polys && lines >= points && lines > 0) return "Line";
+          if (points > 0) return "Point";
+          return "Polygon";
+        }
+
+        function darkenHex(hex, factor) {
+          const clean = hex.replace("#", "");
+          const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor));
+          const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor));
+          const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor));
+          return (
+            "#" +
+            [r, g, b]
+              .map(function (n) {
+                return n.toString(16).padStart(2, "0");
+              })
+              .join("")
+          );
+        }
+
+        /* Official SLA SVY21 (EPSG:3414) <-> WGS84 conversion (uses proj4js with built-in math fallback) */
+        function svy21ToWgs84(easting, northing) {
+          if (typeof window.proj4 === "function") {
+            return window.proj4("EPSG:3414", "EPSG:4326", [easting, northing]);
+          }
+          const a = 6378137.0;
+          const f = 1 / 298.257223563;
+          const oLat = (1.3666666666666667 * Math.PI) / 180;
+          const oLon = (103.83333333333333 * Math.PI) / 180;
+          const fn = 38744.572;
+          const fe = 28001.642;
+          const k = 1.0;
+
+          const b = a * (1 - f);
+          const e2 = 2 * f - f * f;
+          const e4 = e2 * e2;
+          const e6 = e4 * e2;
+          const A0 = 1 - e2 / 4 - (3 * e4) / 64 - (5 * e6) / 256;
+          const A2 = (3 / 8) * (e2 + e4 / 4 + (15 * e6) / 128);
+          const A4 = (15 / 256) * (e4 + (3 * e6) / 4);
+          const A6 = (35 * e6) / 3072;
+
+          function calcM(latRad) {
+            return (
+              a *
+              (A0 * latRad -
+                A2 * Math.sin(2 * latRad) +
+                A4 * Math.sin(4 * latRad) -
+                A6 * Math.sin(6 * latRad))
+            );
+          }
+
+          const Mo = calcM(oLat);
+          const n = (a - b) / (a + b);
+          const n2 = n * n;
+          const n3 = n2 * n;
+          const n4 = n3 * n;
+          const G =
+            a *
+            (1 - n) *
+            (1 - n2) *
+            (1 + (9 * n2) / 4 + (225 * n4) / 64) *
+            (Math.PI / 180);
+
+          const Nprime = northing - fn;
+          const Mprime = Mo + Nprime / k;
+          const sigma = ((Mprime / G) * Math.PI) / 180;
+
+          const latPrime =
+            sigma +
+            ((3 * n) / 2 - (27 * n3) / 32) * Math.sin(2 * sigma) +
+            ((21 * n2) / 16 - (55 * n4) / 32) * Math.sin(4 * sigma) +
+            ((151 * n3) / 96) * Math.sin(6 * sigma) +
+            ((1097 * n4) / 512) * Math.sin(8 * sigma);
+
+          const sinLat = Math.sin(latPrime);
+          const sin2Lat = sinLat * sinLat;
+          const rhoPrime = (a * (1 - e2)) / Math.pow(1 - e2 * sin2Lat, 1.5);
+          const vPrime = a / Math.sqrt(1 - e2 * sin2Lat);
+          const psiPrime = vPrime / rhoPrime;
+          const psi2 = psiPrime * psiPrime;
+          const psi3 = psi2 * psiPrime;
+          const psi4 = psi3 * psiPrime;
+          const tPrime = Math.tan(latPrime);
+          const t2 = tPrime * tPrime;
+          const t4 = t2 * t2;
+          const t6 = t4 * t2;
+
+          const Eprime = easting - fe;
+          const x = Eprime / (k * vPrime);
+          const x2 = x * x;
+          const x3 = x2 * x;
+          const x5 = x3 * x2;
+          const x7 = x5 * x2;
+
+          const latTerm1 = (tPrime / (k * rhoPrime)) * ((Eprime * x) / 2);
+          const latTerm2 =
+            (tPrime / (k * rhoPrime)) *
+            ((Eprime * x3) / 24) *
+            (-4 * psi2 + 9 * psiPrime * (1 - t2) + 12 * t2);
+          const latTerm3 =
+            (tPrime / (k * rhoPrime)) *
+            ((Eprime * x5) / 720) *
+            (8 * psi4 * (11 - 24 * t2) -
+              12 * psi3 * (21 - 71 * t2) +
+              15 * psi2 * (15 - 98 * t2 + 15 * t4) +
+              180 * psiPrime * (5 * t2 - 3 * t4) +
+              360 * t4);
+          const latTerm4 =
+            (tPrime / (k * rhoPrime)) *
+            ((Eprime * x7) / 40320) *
+            (1385 - 3633 * t2 + 4095 * t4 + 1575 * t6);
+
+          const latRad = latPrime - latTerm1 + latTerm2 - latTerm3 + latTerm4;
+
+          const secLat = 1 / Math.cos(latPrime);
+          const lonTerm1 = x * secLat;
+          const lonTerm2 = ((x3 * secLat) / 6) * (psiPrime + 2 * t2);
+          const lonTerm3 =
+            ((x5 * secLat) / 120) *
+            (-4 * psi3 * (1 - 6 * t2) +
+              psi2 * (9 - 68 * t2) +
+              72 * psiPrime * t2 +
+              24 * t4);
+          const lonTerm4 =
+            ((x7 * secLat) / 5040) * (61 + 662 * t2 + 1320 * t4 + 720 * t6);
+
+          const lonRad = oLon + lonTerm1 - lonTerm2 + lonTerm3 - lonTerm4;
+
+          return [(lonRad * 180) / Math.PI, (latRad * 180) / Math.PI];
+        }
+
+        function findFirstCoord(geojson) {
+          function walkCoords(coords) {
+            if (!Array.isArray(coords) || coords.length === 0) return null;
+            if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+              return coords;
+            }
+            for (let i = 0; i < coords.length; i++) {
+              const found = walkCoords(coords[i]);
+              if (found) return found;
+            }
+            return null;
+          }
+
+          const features = geojson.features || [];
+          for (let i = 0; i < features.length; i++) {
+            const geom = features[i] && features[i].geometry;
+            if (!geom) continue;
+            if (geom.coordinates) {
+              const c = walkCoords(geom.coordinates);
+              if (c) return c;
+            }
+          }
+          return null;
+        }
+
+        function transformGeoJsonCoords(geojson, fn) {
+          function mapCoords(coords) {
+            if (!Array.isArray(coords)) return coords;
+            if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+              const converted = fn(coords[0], coords[1]);
+              return coords.length > 2 ? [converted[0], converted[1], coords[2]] : converted;
+            }
+            return coords.map(mapCoords);
+          }
+
+          function mapGeom(geom) {
+            if (!geom) return geom;
+            if (geom.type === "GeometryCollection" && Array.isArray(geom.geometries)) {
+              return Object.assign({}, geom, { geometries: geom.geometries.map(mapGeom) });
+            }
+            if (geom.coordinates) {
+              return Object.assign({}, geom, { coordinates: mapCoords(geom.coordinates) });
+            }
+            return geom;
+          }
+
+          return Object.assign({}, geojson, {
+            features: (geojson.features || []).map(function (f) {
+              return Object.assign({}, f, { geometry: mapGeom(f.geometry) });
+            })
+          });
+        }
+
+        /* =====================================================================
+           6. Basemap Switcher & Zoom Controls
+           ===================================================================== */
+        els.basemapBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const key = btn.getAttribute("data-basemap");
+            if (!key || key === activeBasemapKey || !basemaps[key]) return;
+
+            map.removeLayer(basemaps[activeBasemapKey]);
+            basemaps[key].addTo(map);
+            activeBasemapKey = key;
+
+            els.basemapBtns.forEach(function (b) {
+              const isCurrent = b.getAttribute("data-basemap") === key;
+              b.classList.toggle("active", isCurrent);
+              b.setAttribute("aria-pressed", String(isCurrent));
+            });
+          });
+        });
+
+        els.zoomInBtn.addEventListener("click", function () {
+          map.zoomIn();
+        });
+        els.zoomOutBtn.addEventListener("click", function () {
+          map.zoomOut();
+        });
+
+        /* =====================================================================
+           7. Live WGS84 Coordinate Tracking & Copy
+           ===================================================================== */
+        map.on("mousemove", function (e) {
+          if (!state.gps.active) {
+            updateCoordHUD(e.latlng.lat, e.latlng.lng, "Cursor");
+          }
+        });
+
+        map.on("move", function () {
+          if (!state.gps.active) {
+            const c = map.getCenter();
+            updateCoordHUD(c.lat, c.lng, "Center");
+          }
+        });
+
+        map.on("dragstart", function () {
+          if (state.gps.active && state.gps.following) {
+            state.gps.following = false;
+            els.locateLabel.textContent = "Re-center";
+          }
+        });
+
+        els.coordHud.addEventListener("click", function () {
+          const text =
+            state.lastCoord.lat.toFixed(6) + ", " + state.lastCoord.lng.toFixed(6);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(text)
+              .then(function () {
+                showToast("Copied WGS84: " + text);
+              })
+              .catch(function () {
+                showToast("Coordinates: " + text);
+              });
+          } else {
+            showToast("Coordinates: " + text);
+          }
+        });
+
+        /* =====================================================================
+           8. Live GPS ("Locate Me") with Pulsing Blue Dot & Accuracy Circle
+           ===================================================================== */
+        function stopGps() {
+          if (state.gps.watchId !== null) {
+            navigator.geolocation.clearWatch(state.gps.watchId);
+            state.gps.watchId = null;
+          }
+          if (state.gps.marker) {
+            map.removeLayer(state.gps.marker);
+            state.gps.marker = null;
+          }
+          if (state.gps.accuracyCircle) {
+            map.removeLayer(state.gps.accuracyCircle);
+            state.gps.accuracyCircle = null;
+          }
+          state.gps.active = false;
+          state.gps.following = false;
+          state.gps.lastLatLng = null;
+          state.gps.accuracy = null;
+          els.locateBtn.classList.remove("active", "locating");
+          els.locateBtn.setAttribute("aria-pressed", "false");
+          els.locateLabel.textContent = "Locate Me";
+          const c = map.getCenter();
+          updateCoordHUD(c.lat, c.lng, "Center");
+        }
+
+        function startGps() {
+          if (!navigator.geolocation) {
+            showToast("Geolocation is not supported by this browser.", true);
+            return;
+          }
+
+          els.locateBtn.classList.add("locating");
+          els.locateLabel.textContent = "Locating…";
+          state.gps.following = true;
+
+          state.gps.watchId = navigator.geolocation.watchPosition(
+            function (pos) {
+              const lat = pos.coords.latitude;
+              const lng = pos.coords.longitude;
+              const acc = Math.round(pos.coords.accuracy || 0);
+              const latlng = L.latLng(lat, lng);
+
+              const isFirstFix = !state.gps.active;
+              state.gps.active = true;
+              state.gps.lastLatLng = latlng;
+              state.gps.accuracy = acc;
+
+              els.locateBtn.classList.remove("locating");
+              els.locateBtn.classList.add("active");
+              els.locateBtn.setAttribute("aria-pressed", "true");
+              els.locateLabel.textContent = state.gps.following ? "GPS Live" : "Re-center";
+
+              if (!state.gps.accuracyCircle) {
+                state.gps.accuracyCircle = L.circle(latlng, {
+                  radius: Math.max(acc, 5),
+                  color: "#2563eb",
+                  weight: 1.5,
+                  opacity: 0.45,
+                  fillColor: "#3b82f6",
+                  fillOpacity: 0.14,
+                  interactive: false,
+                  renderer: canvasRenderer
+                }).addTo(map);
+              } else {
+                state.gps.accuracyCircle.setLatLng(latlng);
+                state.gps.accuracyCircle.setRadius(Math.max(acc, 5));
+              }
+
+              if (!state.gps.marker) {
+                const pulsingIcon = L.divIcon({
+                  className: "",
+                  html:
+                    '<div class="gps-marker-wrap">' +
+                    '<div class="gps-pulse-ring"></div>' +
+                    '<div class="gps-core-dot"></div>' +
+                    "</div>",
+                  iconSize: [24, 24],
+                  iconAnchor: [12, 12]
+                });
+                state.gps.marker = L.marker(latlng, {
+                  icon: pulsingIcon,
+                  interactive: false,
+                  zIndexOffset: 1000
+                }).addTo(map);
+              } else {
+                state.gps.marker.setLatLng(latlng);
+              }
+
+              updateCoordHUD(lat, lng, "GPS ±" + acc + "m");
+
+              if (state.gps.following) {
+                const targetZoom = isFirstFix ? Math.max(map.getZoom(), 16) : map.getZoom();
+                map.flyTo(latlng, targetZoom, { duration: isFirstFix ? 0.8 : 0.4 });
+              }
+            },
+            function (err) {
+              stopGps();
+              if (err.code === err.PERMISSION_DENIED) {
+                showToast("Location permission denied. Enable GPS in browser settings.", true);
+              } else if (err.code === err.TIMEOUT) {
+                showToast("GPS signal timed out. Move to an open sky area and retry.", true);
+              } else {
+                showToast("Unable to obtain GPS fix.", true);
+              }
+            },
+            {
+              enableHighAccuracy: true,
+              maximumAge: 4000,
+              timeout: 15000
+            }
+          );
+        }
+
+        els.locateBtn.addEventListener("click", function () {
+          if (state.gps.watchId === null) {
+            startGps();
+          } else if (!state.gps.following && state.gps.lastLatLng) {
+            state.gps.following = true;
+            els.locateLabel.textContent = "GPS Live";
+            map.flyTo(state.gps.lastLatLng, Math.max(map.getZoom(), 16), { duration: 0.6 });
+          } else {
+            stopGps();
+            showToast("Live GPS paused");
+          }
+        });
+
+        /* =====================================================================
+           9. Feature Styling & Tap-to-Inspect Highlighting
+           ===================================================================== */
+        function computeFeatureStyle(layerRecord, geomType) {
+          const op = layerRecord.opacity;
+          const strokeColor = darkenHex(layerRecord.color, 0.72);
+          const strokeOpacity = Math.min(1, op + 0.28);
+
+          if (geomType === "LineString" || geomType === "MultiLineString") {
+            return {
+              color: layerRecord.color,
+              weight: 3.5,
+              opacity: Math.max(0.15, Math.min(1, op + 0.22)),
+              lineCap: "round",
+              lineJoin: "round"
+            };
+          }
+
+          if (geomType === "Point" || geomType === "MultiPoint") {
+            return {
+              radius: 6.5,
+              color: "#ffffff",
+              weight: 1.75,
+              opacity: Math.min(1, op + 0.35),
+              fillColor: layerRecord.color,
+              fillOpacity: Math.max(0.15, op)
+            };
+          }
+
+          // Polygon / MultiPolygon
+          return {
+            color: strokeColor,
+            weight: 1.5,
+            opacity: strokeOpacity,
+            fillColor: layerRecord.color,
+            fillOpacity: op
+          };
+        }
+
+        function computeHighlightStyle(layerRecord, geomType) {
+          if (geomType === "LineString" || geomType === "MultiLineString") {
+            return {
+              color: "#0ea5e9",
+              weight: 6,
+              opacity: 1
+            };
+          }
+          if (geomType === "Point" || geomType === "MultiPoint") {
+            return {
+              radius: 9.5,
+              color: "#0f172a",
+              weight: 2.5,
+              opacity: 1,
+              fillColor: "#f59e0b",
+              fillOpacity: 1
+            };
+          }
+          return {
+            color: "#0f172a",
+            weight: 3,
+            opacity: 1,
+            fillColor: layerRecord.color,
+            fillOpacity: Math.min(0.92, Math.max(0.65, layerRecord.opacity + 0.2))
+          };
+        }
+
+        function clearSelection(closeSheet) {
+          if (state.selected) {
+            const sel = state.selected;
+            if (sel.featureLayer && typeof sel.featureLayer.setStyle === "function") {
+              const gType = sel.feature && sel.feature.geometry ? sel.feature.geometry.type : "Polygon";
+              sel.featureLayer.setStyle(computeFeatureStyle(sel.layerRecord, gType));
+            }
+            state.selected = null;
+          }
+          if (closeSheet) {
+            els.inspectorSheet.classList.remove("open");
+            els.inspectorSheet.setAttribute("aria-hidden", "true");
+          }
+        }
+
+        function extractFeatureTitle(props, fallbackIndex) {
+          if (props && typeof props === "object") {
+            const keys = Object.keys(props);
+            for (let i = 0; i < PRIMARY_FIELD_CANDIDATES.length; i++) {
+              const target = PRIMARY_FIELD_CANDIDATES[i];
+              const matchKey = keys.find(function (k) {
+                return k.toUpperCase() === target || k.toUpperCase().indexOf(target) !== -1;
+              });
+              if (matchKey) {
+                const val = props[matchKey];
+                if (val !== null && val !== undefined && String(val).trim() !== "") {
+                  return String(val).trim();
+                }
+              }
+            }
+            // Fallback to first non-empty string property
+            for (let j = 0; j < keys.length; j++) {
+              const v = props[keys[j]];
+              if (typeof v === "string" && v.trim() !== "") {
+                return v.trim();
+              }
+            }
+          }
+          return "Feature #" + fallbackIndex;
+        }
+
+        function openInspector(layerRecord, featureLayer, feature, latlng, featureIndex) {
+          // Close mobile layer drawer if open so inspector is unobstructed
+          if (window.innerWidth < 1024 && state.drawerOpen) {
+            setDrawerOpen(false);
+          }
+
+          clearSelection(false);
+
+          const geomType = feature && feature.geometry ? feature.geometry.type : "Feature";
+          if (featureLayer && typeof featureLayer.setStyle === "function") {
+            featureLayer.setStyle(computeHighlightStyle(layerRecord, geomType));
+            if (typeof featureLayer.bringToFront === "function") {
+              featureLayer.bringToFront();
+            }
+          }
+
+          state.selected = {
+            layerRecord: layerRecord,
+            featureLayer: featureLayer,
+            feature: feature,
+            latlng: latlng,
+            index: featureIndex
+          };
+
+          const props = (feature && feature.properties) || {};
+          const entries = Object.entries(props);
+
+          els.inspectorTitle.textContent = extractFeatureTitle(props, featureIndex);
+
+          // Build clean unboxed metadata line (DOM nodes, XSS-safe)
+          els.inspectorMeta.textContent = "";
+          const swatchDot = document.createElement("span");
+          swatchDot.className = "inspector-color-dot";
+          swatchDot.style.backgroundColor = layerRecord.color;
+          els.inspectorMeta.appendChild(swatchDot);
+
+          const metaText = document.createElement("span");
+          metaText.textContent =
+            layerRecord.name +
+            " · " +
+            geomType +
+            " · " +
+            entries.length +
+            (entries.length === 1 ? " field" : " fields");
+          els.inspectorMeta.appendChild(metaText);
+
+          if (latlng) {
+            els.inspectorCoordVal.textContent = formatWGS84(latlng.lat, latlng.lng);
+            updateCoordHUD(latlng.lat, latlng.lng, "Selected");
+          }
+
+          // Render scrollable .dbf attribute table safely via textContent
+          els.inspectorBody.textContent = "";
+          if (entries.length === 0) {
+            const emptyDiv = document.createElement("div");
+            emptyDiv.className = "attr-empty-msg";
+            emptyDiv.textContent = "No attribute fields found in this feature.";
+            els.inspectorBody.appendChild(emptyDiv);
+          } else {
+            const table = document.createElement("table");
+            table.className = "attr-table";
+            const tbody = document.createElement("tbody");
+
+            entries.forEach(function (pair) {
+              const key = pair[0];
+              const rawVal = pair[1];
+              const tr = document.createElement("tr");
+              tr.className = "attr-row";
+
+              const tdKey = document.createElement("th");
+              tdKey.scope = "row";
+              tdKey.className = "attr-key";
+              tdKey.textContent = key;
+
+              const tdVal = document.createElement("td");
+              tdVal.className = "attr-val";
+
+              if (rawVal === null || rawVal === undefined || String(rawVal).trim() === "") {
+                tdVal.classList.add("is-empty");
+                tdVal.textContent = "—";
+              } else if (typeof rawVal === "number") {
+                tdVal.classList.add("is-number");
+                tdVal.textContent = Number.isInteger(rawVal)
+                  ? rawVal.toLocaleString()
+                  : Number(rawVal.toFixed(6)).toString();
+              } else if (typeof rawVal === "object") {
+                tdVal.classList.add("is-number");
+                tdVal.textContent = JSON.stringify(rawVal);
+              } else {
+                const strVal = String(rawVal).trim();
+                if (/^-?\d+(\.\d+)?$/.test(strVal)) {
+                  tdVal.classList.add("is-number");
+                }
+                tdVal.textContent = strVal;
+              }
+
+              tr.appendChild(tdKey);
+              tr.appendChild(tdVal);
+              tbody.appendChild(tr);
+            });
+
+            table.appendChild(tbody);
+            els.inspectorBody.appendChild(table);
+          }
+
+          els.inspectorBody.scrollTop = 0;
+          els.inspectorSheet.classList.add("open");
+          els.inspectorSheet.setAttribute("aria-hidden", "false");
+        }
+
+        els.closeInspectorBtn.addEventListener("click", function () {
+          clearSelection(true);
+        });
+
+        els.copyAttrsBtn.addEventListener("click", function () {
+          if (!state.selected) return;
+          const props = (state.selected.feature && state.selected.feature.properties) || {};
+          const lines = [
+            "Layer: " + state.selected.layerRecord.name,
+            state.selected.latlng
+              ? "WGS84: " +
+                state.selected.latlng.lat.toFixed(6) +
+                ", " +
+                state.selected.latlng.lng.toFixed(6)
+              : ""
+          ];
+          Object.entries(props).forEach(function (pair) {
+            lines.push(pair[0] + ": " + (pair[1] == null ? "" : pair[1]));
+          });
+          const payload = lines.filter(Boolean).join("\n");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(payload)
+              .then(function () {
+                showToast("Attributes copied to clipboard");
+              })
+              .catch(function () {
+                showToast("Unable to access clipboard", true);
+              });
+          }
+        });
+
+        // Tapping empty map dismisses feature inspector
+        map.on("click", function () {
+          if (state.selected) {
+            clearSelection(true);
+          }
+        });
+
+        /* =====================================================================
+           10. Dynamic Layer Creation, Opacity, Visibility & Removal
+           ===================================================================== */
+        function addGeoJsonLayer(rawGeoJson, rawName, options) {
+          const opts = options || {};
+          let geojson = rawGeoJson;
+          if (!geojson) return null;
+
+          // Normalize single Feature to FeatureCollection
+          if (geojson.type === "Feature") {
+            geojson = { type: "FeatureCollection", features: [geojson] };
+          } else if (geojson.type !== "FeatureCollection" || !Array.isArray(geojson.features)) {
+            throw new Error("Unsupported GeoJSON structure.");
+          }
+
+          if (geojson.features.length === 0) {
+            throw new Error('"' + rawName + '" contains 0 features.');
+          }
+
+          // Check coordinate range; auto-convert Singapore SVY21 if .prj was missing
+          let reprojectedFromSvy21 = false;
+          const sampleCoord = findFirstCoord(geojson);
+          if (sampleCoord && (Math.abs(sampleCoord[0]) > 180 || Math.abs(sampleCoord[1]) > 90)) {
+            const x = sampleCoord[0];
+            const y = sampleCoord[1];
+            if (x >= 0 && x <= 75000 && y >= 5000 && y <= 75000) {
+              geojson = transformGeoJsonCoords(geojson, svy21ToWgs84);
+              reprojectedFromSvy21 = true;
+            } else {
+              throw new Error(
+                'Coordinates in "' +
+                  rawName +
+                  '" are projected without a .prj file. Include the .prj file in your .zip or export as WGS84.'
+              );
+            }
+          }
+
+          const color = opts.color || GEO_PALETTE[state.colorCursor % GEO_PALETTE.length];
+          if (!opts.color) {
+            state.colorCursor++;
+          }
+
+          const layerRecord = {
+            id: "layer-" + state.nextLayerId++,
+            name: opts.exactName ? String(rawName) : cleanLayerName(rawName),
+            color: color,
+            opacity: typeof opts.opacity === "number" ? opts.opacity : DEFAULT_OPACITY,
+            visible: opts.visible !== undefined ? Boolean(opts.visible) : true,
+            geomKind: detectGeometryKind(geojson),
+            featureCount: geojson.features.length,
+            reprojectedFromSvy21: reprojectedFromSvy21,
+            leafletLayer: null
+          };
+
+          let featureCounter = 0;
+
+          const leafletLayer = L.geoJSON(geojson, {
+            renderer: canvasRenderer,
+            style: function (feature) {
+              const gType = feature && feature.geometry ? feature.geometry.type : "Polygon";
+              return computeFeatureStyle(layerRecord, gType);
+            },
+            pointToLayer: function (feature, latlng) {
+              return L.circleMarker(
+                latlng,
+                Object.assign({ renderer: canvasRenderer }, computeFeatureStyle(layerRecord, "Point"))
+              );
+            },
+            onEachFeature: function (feature, featureLayer) {
+              const idx = ++featureCounter;
+              featureLayer.on("click", function (e) {
+                L.DomEvent.stopPropagation(e);
+                openInspector(layerRecord, featureLayer, feature, e.latlng, idx);
+              });
+            }
+          });
+
+          layerRecord.leafletLayer = leafletLayer;
+          if (layerRecord.visible) {
+            leafletLayer.addTo(map);
+          }
+          state.layers.unshift(layerRecord); // Newest layer at top of drawer
+
+          renderLayerList();
+          return layerRecord;
+        }
+
+        function refreshLayerStyle(layerRecord) {
+          if (!layerRecord.leafletLayer) return;
+          layerRecord.leafletLayer.eachLayer(function (subLayer) {
+            const isSelected =
+              state.selected && state.selected.featureLayer === subLayer;
+            const gType =
+              subLayer.feature && subLayer.feature.geometry
+                ? subLayer.feature.geometry.type
+                : "Polygon";
+            if (typeof subLayer.setStyle === "function") {
+              subLayer.setStyle(
+                isSelected
+                  ? computeHighlightStyle(layerRecord, gType)
+                  : computeFeatureStyle(layerRecord, gType)
+              );
+            }
+          });
+        }
+
+        function toggleLayerVisibility(layerRecord, visible) {
+          layerRecord.visible = visible;
+          if (visible) {
+            if (!map.hasLayer(layerRecord.leafletLayer)) {
+              layerRecord.leafletLayer.addTo(map);
+            }
+          } else {
+            if (map.hasLayer(layerRecord.leafletLayer)) {
+              map.removeLayer(layerRecord.leafletLayer);
+            }
+            if (state.selected && state.selected.layerRecord.id === layerRecord.id) {
+              clearSelection(true);
+            }
+          }
+          renderLayerList();
+        }
+
+        function removeLayer(layerId) {
+          const idx = state.layers.findIndex(function (l) {
+            return l.id === layerId;
+          });
+          if (idx === -1) return;
+          const record = state.layers[idx];
+
+          if (state.selected && state.selected.layerRecord.id === record.id) {
+            clearSelection(true);
+          }
+          if (map.hasLayer(record.leafletLayer)) {
+            map.removeLayer(record.leafletLayer);
+          }
+          state.layers.splice(idx, 1);
+          renderLayerList();
+          showToast('Removed "' + record.name + '"');
+        }
+
+        function fitToLayerBounds(layerRecord) {
+          if (!layerRecord || !layerRecord.leafletLayer) return;
+          try {
+            const bounds = layerRecord.leafletLayer.getBounds();
+            if (bounds && bounds.isValid()) {
+              map.fitBounds(bounds, { padding: [44, 44], maxZoom: 17 });
+              if (window.innerWidth < 1024) {
+                setDrawerOpen(false);
+              }
+            }
+          } catch (_) {
+            // Ignore empty/invalid bounds
+          }
+        }
+
+        function turnAllLayersOff() {
+          let changed = false;
+          state.layers.forEach(function (rec) {
+            if (rec.visible) {
+              rec.visible = false;
+              if (map.hasLayer(rec.leafletLayer)) {
+                map.removeLayer(rec.leafletLayer);
+              }
+              changed = true;
+            }
+          });
+          if (state.selected) {
+            clearSelection(true);
+          }
+          if (changed) {
+            renderLayerList();
+            showToast("All layers turned off");
+          }
+        }
+
+        els.turnAllOffBtn.addEventListener("click", turnAllLayersOff);
+
+        /* =====================================================================
+           11. Layer Drawer UI Rendering
+           ===================================================================== */
+        function setDrawerOpen(open) {
+          state.drawerOpen = open;
+          els.layerDrawer.classList.toggle("open", open);
+          els.layerDrawer.setAttribute("aria-hidden", String(!open));
+          els.layersToggleBtn.classList.toggle("open", open);
+          els.layersToggleBtn.setAttribute("aria-expanded", String(open));
+          els.sheetBackdrop.classList.toggle("visible", open);
+        }
+
+        els.layersToggleBtn.addEventListener("click", function () {
+          setDrawerOpen(!state.drawerOpen);
+        });
+        els.closeDrawerBtn.addEventListener("click", function () {
+          setDrawerOpen(false);
+        });
+        els.sheetBackdrop.addEventListener("click", function () {
+          setDrawerOpen(false);
+        });
+
+        function renderLayerList() {
+          const total = state.layers.length;
+          const visibleCount = state.layers.filter(function (l) {
+            return l.visible;
+          }).length;
+
+          els.layersCountLabel.textContent = "· " + total;
+          els.drawerSubtitle.textContent =
+            total === 0
+              ? "No layers loaded"
+              : visibleCount + " of " + total + (total === 1 ? " layer visible" : " layers visible");
+          els.turnAllOffBtn.disabled = visibleCount === 0;
+          els.drawerFooter.style.display = total > 0 ? "block" : "none";
+
+          els.layerList.textContent = "";
+
+          if (total === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-layers";
+
+            const h = document.createElement("p");
+            h.className = "empty-layers-title";
+            h.textContent = "Load Singapore Geology Layers";
+
+            const p = document.createElement("p");
+            p.className = "empty-layers-desc";
+            p.textContent =
+              "Upload zipped Shapefiles (.zip containing .shp, .dbf, .shx, .prj) or .geojson files to overlay formations, faults, folds, and joints.";
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "empty-load-btn";
+            btn.textContent = "Load Shapefile (.zip) / GeoJSON";
+            btn.addEventListener("click", function () {
+              els.fileInput.click();
+            });
+
+            empty.appendChild(h);
+            empty.appendChild(p);
+            empty.appendChild(btn);
+            els.layerList.appendChild(empty);
+            return;
+          }
+
+          state.layers.forEach(function (rec) {
+            const item = document.createElement("div");
+            item.className = "layer-item" + (rec.visible ? "" : " hidden-layer");
+
+            // Row 1: Checkbox + Geometry Swatch + Title/Meta + Zoom & Remove
+            const topRow = document.createElement("div");
+            topRow.className = "layer-row-top";
+
+            const checkLabel = document.createElement("label");
+            checkLabel.className = "layer-check-label";
+            checkLabel.setAttribute("aria-label", "Toggle " + rec.name);
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.className = "layer-checkbox";
+            checkbox.checked = rec.visible;
+            checkbox.addEventListener("change", function () {
+              toggleLayerVisibility(rec, checkbox.checked);
+            });
+            checkLabel.appendChild(checkbox);
+
+            // Geometry-aware color swatch + native color picker
+            const swatchWrap = document.createElement("label");
+            swatchWrap.className = "swatch-wrap";
+            swatchWrap.title = "Change layer color";
+
+            const swatchShape = document.createElement("span");
+            if (rec.geomKind === "Line") {
+              swatchShape.className = "swatch-line";
+              swatchShape.style.backgroundColor = rec.color;
+            } else if (rec.geomKind === "Point") {
+              swatchShape.className = "swatch-point";
+              swatchShape.style.backgroundColor = rec.color;
+            } else {
+              swatchShape.className = "swatch-polygon";
+              swatchShape.style.color = darkenHex(rec.color, 0.72);
+              swatchShape.style.backgroundColor = rec.color;
+              swatchShape.style.opacity = String(Math.max(0.35, rec.opacity));
+            }
+
+            const colorInput = document.createElement("input");
+            colorInput.type = "color";
+            colorInput.className = "swatch-color-input";
+            colorInput.value = rec.color;
+            colorInput.setAttribute("aria-label", "Color for " + rec.name);
+            colorInput.addEventListener("input", function () {
+              rec.color = colorInput.value;
+              if (rec.geomKind === "Polygon") {
+                swatchShape.style.color = darkenHex(rec.color, 0.72);
+              }
+              swatchShape.style.backgroundColor = rec.color;
+              refreshLayerStyle(rec);
+            });
+
+            swatchWrap.appendChild(swatchShape);
+            swatchWrap.appendChild(colorInput);
+
+            // Layer Name & Quiet Metadata
+            const info = document.createElement("div");
+            info.className = "layer-info";
+
+            const nameEl = document.createElement("div");
+            nameEl.className = "layer-name";
+            nameEl.textContent = rec.name;
+            nameEl.title = rec.name;
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "layer-meta";
+            const kindLabel =
+              rec.geomKind === "Line"
+                ? "Polylines"
+                : rec.geomKind === "Point"
+                  ? "Points"
+                  : "Polygons";
+            metaEl.textContent =
+              kindLabel +
+              " · " +
+              rec.featureCount.toLocaleString() +
+              (rec.featureCount === 1 ? " feature" : " features") +
+              (rec.reprojectedFromSvy21 ? " · SVY21→WGS84" : "");
+
+            info.appendChild(nameEl);
+            info.appendChild(metaEl);
+
+            // Actions: Zoom to Extent + Remove
+            const actions = document.createElement("div");
+            actions.className = "layer-actions";
+
+            const zoomBtn = document.createElement("button");
+            zoomBtn.type = "button";
+            zoomBtn.className = "layer-icon-btn";
+            zoomBtn.title = "Zoom to layer extent";
+            zoomBtn.setAttribute("aria-label", "Zoom to " + rec.name);
+            zoomBtn.innerHTML =
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<polyline points="15 3 21 3 21 9"></polyline>' +
+              '<polyline points="9 21 3 21 3 15"></polyline>' +
+              '<line x1="21" y1="3" x2="14" y2="10"></line>' +
+              '<line x1="3" y1="21" x2="10" y2="14"></line>' +
+              "</svg>";
+            zoomBtn.addEventListener("click", function () {
+              if (!rec.visible) toggleLayerVisibility(rec, true);
+              fitToLayerBounds(rec);
+            });
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "layer-remove-btn";
+            removeBtn.textContent = "Remove";
+            removeBtn.setAttribute("aria-label", "Remove " + rec.name);
+            removeBtn.addEventListener("click", function () {
+              removeLayer(rec.id);
+            });
+
+            actions.appendChild(zoomBtn);
+            actions.appendChild(removeBtn);
+
+            topRow.appendChild(checkLabel);
+            topRow.appendChild(swatchWrap);
+            topRow.appendChild(info);
+            topRow.appendChild(actions);
+
+            // Row 2: Opacity Slider (Default 60%)
+            const opacityRow = document.createElement("div");
+            opacityRow.className = "layer-opacity-row";
+
+            const opLabel = document.createElement("span");
+            opLabel.className = "opacity-label";
+            opLabel.textContent = "Opacity";
+
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.className = "opacity-slider";
+            slider.min = "0";
+            slider.max = "100";
+            slider.step = "5";
+            slider.value = String(Math.round(rec.opacity * 100));
+            slider.setAttribute("aria-label", "Opacity for " + rec.name);
+
+            const opValue = document.createElement("span");
+            opValue.className = "opacity-value";
+            opValue.textContent = Math.round(rec.opacity * 100) + "%";
+
+            slider.addEventListener("input", function () {
+              const pct = parseInt(slider.value, 10);
+              rec.opacity = pct / 100;
+              opValue.textContent = pct + "%";
+              if (rec.geomKind === "Polygon") {
+                swatchShape.style.opacity = String(Math.max(0.2, rec.opacity));
+              }
+              refreshLayerStyle(rec);
+            });
+
+            opacityRow.appendChild(opLabel);
+            opacityRow.appendChild(slider);
+            opacityRow.appendChild(opValue);
+
+            item.appendChild(topRow);
+            item.appendChild(opacityRow);
+            els.layerList.appendChild(item);
+          });
+        }
+
+        /* =====================================================================
+           12. File Loader: Shapefile (.zip via shpjs) & GeoJSON
+           ===================================================================== */
+        async function processFiles(fileList) {
+          const files = Array.from(fileList || []);
+          if (files.length === 0) return;
+
+          const addedRecords = [];
+          let combinedBounds = null;
+
+          for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const lower = file.name.toLowerCase();
+
+            try {
+              if (lower.endsWith(".zip")) {
+                if (typeof window.shp !== "function") {
+                  throw new Error("shpjs library failed to load. Check your internet connection.");
+                }
+                showToast("Parsing " + file.name + "…");
+                const buffer = await file.arrayBuffer();
+                const parsed = await window.shp(buffer);
+                const rawCollections = Array.isArray(parsed) ? parsed : [parsed];
+
+                // Filter out empty or macOS metadata artifacts (__MACOSX / ._*)
+                const validCollections = rawCollections.filter(function (fc) {
+                  if (!fc || !Array.isArray(fc.features) || fc.features.length === 0) return false;
+                  const fn = String(fc.fileName || "");
+                  if (fn.indexOf("__MACOSX") !== -1 || /(^|[\\/])\._/.test(fn)) return false;
+                  return true;
+                });
+
+                if (validCollections.length === 0) {
+                  throw new Error('No mappable shapefile layers found inside "' + file.name + '".');
+                }
+
+                // Order Polygons -> Polylines -> Points so faults/folds/joints stay above formations
+                const geomRank = { Polygon: 0, Line: 1, Point: 2 };
+                const orderedCollections = validCollections.slice().sort(function (a, b) {
+                  const ra = geomRank[detectGeometryKind(a)] ?? 0;
+                  const rb = geomRank[detectGeometryKind(b)] ?? 0;
+                  return ra - rb;
+                });
+
+                const failedSubLayers = [];
+                orderedCollections.forEach(function (fc, idx) {
+                  const rawSubName =
+                    fc.fileName ||
+                    (orderedCollections.length > 1
+                      ? cleanLayerName(file.name) + " (" + (idx + 1) + ")"
+                      : file.name);
+                  try {
+                    const rec = addGeoJsonLayer(fc, rawSubName);
+                    if (rec) addedRecords.push(rec);
+                  } catch (subErr) {
+                    failedSubLayers.push(cleanLayerName(rawSubName));
+                  }
+                });
+
+                if (failedSubLayers.length > 0) {
+                  showToast(
+                    "Skipped unreadable layer(s): " + failedSubLayers.join(", "),
+                    true
+                  );
+                }
+              } else if (lower.endsWith(".geojson") || lower.endsWith(".json")) {
+                showToast("Parsing " + file.name + "…");
+                const text = await file.text();
+                const parsedJson = JSON.parse(text);
+                const rec = addGeoJsonLayer(parsedJson, file.name);
+                if (rec) addedRecords.push(rec);
+              } else {
+                showToast(
+                  'Unsupported file "' + file.name + '". Use a zipped Shapefile (.zip) or .geojson.',
+                  true
+                );
+              }
+            } catch (err) {
+              const msg =
+                err && err.message ? err.message : "Could not parse " + file.name;
+              showToast(msg, true);
+            }
+          }
+
+          // Fit map smoothly to newly loaded layer(s)
+          addedRecords.forEach(function (rec) {
+            try {
+              const b = rec.leafletLayer.getBounds();
+              if (b && b.isValid()) {
+                combinedBounds = combinedBounds ? combinedBounds.extend(b) : b;
+              }
+            } catch (_) {
+              // Ignore invalid bounds
+            }
+          });
+
+          if (combinedBounds && combinedBounds.isValid()) {
+            map.fitBounds(combinedBounds, { padding: [48, 48], maxZoom: 16 });
+          }
+
+          if (addedRecords.length > 0) {
+            const totalFeats = addedRecords.reduce(function (sum, r) {
+              return sum + r.featureCount;
+            }, 0);
+            const svyNote = addedRecords.some(function (r) {
+              return r.reprojectedFromSvy21;
+            })
+              ? " (SVY21→WGS84)"
+              : "";
+            showToast(
+              "Loaded " +
+                addedRecords.length +
+                (addedRecords.length === 1 ? " layer" : " layers") +
+                " · " +
+                totalFeats.toLocaleString() +
+                " features" +
+                svyNote
+            );
+
+            // Auto-open Layer Drawer on desktop when multiple layers are split from a .zip
+            if (addedRecords.length > 1 && window.innerWidth >= 1024 && !state.drawerOpen) {
+              setDrawerOpen(true);
+            }
+          }
+
+          els.fileInput.value = "";
+        }
+
+        els.loadFileBtn.addEventListener("click", function () {
+          els.fileInput.click();
+        });
+        els.drawerAddBtn.addEventListener("click", function () {
+          els.fileInput.click();
+        });
+        els.fileInput.addEventListener("change", function (e) {
+          processFiles(e.target.files);
+        });
+
+        // Desktop Drag-and-Drop Support
+        let dragDepth = 0;
+        window.addEventListener("dragenter", function (e) {
+          e.preventDefault();
+          dragDepth++;
+          els.dropOverlay.classList.add("visible");
+        });
+        window.addEventListener("dragover", function (e) {
+          e.preventDefault();
+        });
+        window.addEventListener("dragleave", function () {
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
+            els.dropOverlay.classList.remove("visible");
+          }
+        });
+        window.addEventListener("drop", function (e) {
+          e.preventDefault();
+          dragDepth = 0;
+          els.dropOverlay.classList.remove("visible");
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            processFiles(e.dataTransfer.files);
+          }
+        });
+
+        /* =====================================================================
+           13. Manual Location Search (OneMap SG API + WGS84 / SVY21 Jump)
+           ===================================================================== */
+        function wgs84ToSvy21(lat, lng) {
+          if (typeof window.proj4 === "function") {
+            try {
+              const res = window.proj4("EPSG:4326", "EPSG:3414", [lng, lat]);
+              if (Number.isFinite(res[0]) && Number.isFinite(res[1])) {
+                return { easting: res[0], northing: res[1] };
+              }
+            } catch (_) {
+              return null;
+            }
+          }
+          return null;
+        }
+
+        function parseManualCoordinates(raw) {
+          const trimmed = (raw || "").trim();
+          if (!trimmed) return null;
+
+          // Normalize common labels (Lat/Lng, Easting/Northing, degree symbols)
+          const cleaned = trimmed
+            .replace(/\b(lat|latitude|lng|lon|longitude|easting|northing|svy21|wgs84|epsg:3414|epsg:4326)\s*[:=]?\s*/gi, "")
+            .replace(/[°]/g, "");
+
+          // Match two signed decimal numbers with optional prefix or suffix compass letters (e.g. "E 28001, N 38744" or "1.3521° N, 103.8198° E")
+          const match = cleaned.match(
+            /^\s*([NSEW])?\s*[:=]?\s*([+-]?\d+(?:\.\d+)?)\s*([NSEW])?\s*[,;\s]+\s*([NSEW])?\s*[:=]?\s*([+-]?\d+(?:\.\d+)?)\s*([NSEW])?\s*$/i
+          );
+          if (!match) return null;
+
+          const pre1 = (match[1] || "").toUpperCase();
+          let v1 = parseFloat(match[2]);
+          const suf1 = (match[3] || "").toUpperCase();
+          const pre2 = (match[4] || "").toUpperCase();
+          let v2 = parseFloat(match[5]);
+          const suf2 = (match[6] || "").toUpperCase();
+
+          const dir1 = suf1 || pre1;
+          const dir2 = suf2 || pre2;
+
+          if (!Number.isFinite(v1) || !Number.isFinite(v2)) return null;
+
+          // Case A: Singapore SVY21 Easting, Northing (meters)
+          // Handles both "28001.6, 38744.6", "E 28001.6, N 38744.6", and "N 38744.6, E 28001.6"
+          const isLargePair = Math.abs(v1) >= 500 && Math.abs(v2) >= 500;
+          if (isLargePair) {
+            let easting = v1;
+            let northing = v2;
+            if (dir1 === "N" && dir2 === "E") {
+              easting = v2;
+              northing = v1;
+            }
+            if (easting >= 500 && easting <= 75000 && northing >= 5000 && northing <= 75000) {
+              const wgs = svy21ToWgs84(easting, northing);
+              if (wgs && Number.isFinite(wgs[0]) && Number.isFinite(wgs[1])) {
+                return {
+                  kind: "svy21",
+                  lat: wgs[1],
+                  lng: wgs[0],
+                  easting: easting,
+                  northing: northing,
+                  title: "Jump to SVY21 (EPSG:3414)",
+                  subtitle:
+                    "E " +
+                    easting.toFixed(1) +
+                    ", N " +
+                    northing.toFixed(1) +
+                    " · " +
+                    formatWGS84(wgs[1], wgs[0])
+                };
+              }
+            }
+            return null;
+          }
+
+          if (dir1 === "S" || dir1 === "W") v1 = -Math.abs(v1);
+          if (dir2 === "S" || dir2 === "W") v2 = -Math.abs(v2);
+
+          // Case B: WGS84 Lat, Lng (or swapped Lng, Lat near Singapore)
+          let lat = v1;
+          let lng = v2;
+          if ((dir1 === "E" || dir1 === "W") && (dir2 === "N" || dir2 === "S")) {
+            lat = v2;
+            lng = v1;
+          } else if (!dir1 && !dir2 && v1 >= 95 && v1 <= 115 && v2 >= -5 && v2 <= 10) {
+            // User pasted Lng, Lat order around Singapore
+            lat = v2;
+            lng = v1;
+          }
+
+          if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            const svy = wgs84ToSvy21(lat, lng);
+            const svyPart =
+              svy && svy.easting >= 0 && svy.easting <= 75000 && svy.northing >= 0 && svy.northing <= 75000
+                ? " · SVY21 E " + svy.easting.toFixed(1) + ", N " + svy.northing.toFixed(1)
+                : "";
+            return {
+              kind: "wgs84",
+              lat: lat,
+              lng: lng,
+              easting: svy ? svy.easting : null,
+              northing: svy ? svy.northing : null,
+              title: "Jump to WGS84 Coordinate",
+              subtitle: formatWGS84(lat, lng) + svyPart
+            };
+          }
+
+          return null;
+        }
+
+        function updateSearchClearVisibility() {
+          const hasText = els.searchInput.value.trim().length > 0;
+          const hasPin = Boolean(state.search.pinMarker);
+          els.searchClearBtn.classList.toggle("visible", hasText || hasPin);
+          els.searchToggleBtn.classList.toggle("has-pin", hasPin);
+          els.quickClearPinBtn.classList.toggle("visible", hasPin && !state.search.open);
+        }
+
+        function setSearchOpen(open) {
+          state.search.open = open;
+          els.searchPanel.classList.toggle("open", open);
+          els.searchPanel.setAttribute("aria-hidden", String(!open));
+          els.searchToggleBtn.setAttribute("aria-expanded", String(open));
+          updateSearchClearVisibility();
+          if (open) {
+            setTimeout(function () {
+              els.searchInput.focus();
+            }, 40);
+          } else {
+            els.searchResults.classList.remove("visible");
+          }
+        }
+
+        function clearSearchPin(clearInput) {
+          if (state.search.pinMarker) {
+            map.removeLayer(state.search.pinMarker);
+            state.search.pinMarker = null;
+          }
+          if (clearInput) {
+            els.searchInput.value = "";
+            state.search.results = [];
+            state.search.activeIndex = -1;
+            els.searchResults.textContent = "";
+            els.searchResults.classList.remove("visible");
+          }
+          if (state.search.abortController) {
+            state.search.abortController.abort();
+            state.search.abortController = null;
+          }
+          updateSearchClearVisibility();
+        }
+
+        function dropSearchPin(lat, lng, title, address, svyCoords) {
+          clearSearchPin(false);
+
+          const pinIcon = L.divIcon({
+            className: "",
+            html:
+              '<div class="search-pin-wrap">' +
+              '<svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+              '<path d="M14 1.5C7.1 1.5 1.5 7.1 1.5 14C1.5 23.2 14 34.5 14 34.5C14 34.5 26.5 23.2 26.5 14C26.5 7.1 20.9 1.5 14 1.5Z" fill="#0f172a" stroke="#ffffff" stroke-width="2.2"/>' +
+              '<circle cx="14" cy="13.5" r="4.5" fill="#ffffff"/>' +
+              "</svg>" +
+              "</div>",
+            iconSize: [30, 38],
+            iconAnchor: [15, 36],
+            popupAnchor: [0, -34]
+          });
+
+          const popupEl = document.createElement("div");
+
+          const titleEl = document.createElement("div");
+          titleEl.className = "pin-popup-title";
+          titleEl.textContent = title || "Pinned Location";
+          popupEl.appendChild(titleEl);
+
+          if (address && address !== title) {
+            const addrEl = document.createElement("div");
+            addrEl.className = "pin-popup-addr";
+            addrEl.textContent = address;
+            popupEl.appendChild(addrEl);
+          }
+
+          const svy = svyCoords || wgs84ToSvy21(lat, lng);
+          const coordEl = document.createElement("div");
+          coordEl.className = "pin-popup-coords";
+          coordEl.textContent =
+            "WGS84: " +
+            formatWGS84(lat, lng) +
+            (svy && Number.isFinite(svy.easting) && Number.isFinite(svy.northing)
+              ? "\nSVY21: E " + svy.easting.toFixed(1) + ", N " + svy.northing.toFixed(1)
+              : "");
+          coordEl.style.whiteSpace = "pre-line";
+          popupEl.appendChild(coordEl);
+
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "pin-popup-clear";
+          clearBtn.textContent = "Clear Pin";
+          clearBtn.addEventListener("click", function () {
+            clearSearchPin(true);
+            showToast("Search pin cleared");
+          });
+          popupEl.appendChild(clearBtn);
+
+          const marker = L.marker([lat, lng], {
+            icon: pinIcon,
+            zIndexOffset: 900
+          })
+            .addTo(map)
+            .bindPopup(popupEl, { closeButton: true, maxWidth: 260 });
+
+          state.search.pinMarker = marker;
+          updateSearchClearVisibility();
+          updateCoordHUD(lat, lng, "Search Pin");
+
+          // Pause GPS auto-follow so map stays at searched spot
+          if (state.gps.active && state.gps.following) {
+            state.gps.following = false;
+            els.locateLabel.textContent = "Re-center";
+          }
+
+          map.flyTo([lat, lng], Math.max(map.getZoom(), 16), { duration: 0.75 });
+          setTimeout(function () {
+            if (state.search.pinMarker === marker) {
+              marker.openPopup();
+            }
+          }, 350);
+        }
+
+        function renderSearchResults(items, statusMessage) {
+          state.search.results = items || [];
+          state.search.activeIndex = items && items.length > 0 ? 0 : -1;
+          els.searchResults.textContent = "";
+
+          if (statusMessage) {
+            const row = document.createElement("div");
+            row.className = "search-status-row";
+            row.textContent = statusMessage;
+            els.searchResults.appendChild(row);
+            els.searchResults.classList.add("visible");
+            return;
+          }
+
+          if (!items || items.length === 0) {
+            els.searchResults.classList.remove("visible");
+            return;
+          }
+
+          items.forEach(function (item, idx) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "search-result-item" + (idx === 0 ? " active" : "");
+            btn.setAttribute("role", "option");
+            btn.setAttribute("aria-selected", String(idx === 0));
+
+            const t = document.createElement("span");
+            t.className = "search-result-title";
+            t.textContent = item.title;
+
+            const s = document.createElement("span");
+            s.className = "search-result-sub" + (item.isCoord ? " mono" : "");
+            s.textContent = item.subtitle;
+
+            btn.appendChild(t);
+            btn.appendChild(s);
+
+            btn.addEventListener("click", function () {
+              selectSearchItem(item);
+            });
+
+            els.searchResults.appendChild(btn);
+          });
+
+          els.searchResults.classList.add("visible");
+        }
+
+        function highlightSearchIndex(newIndex) {
+          const buttons = els.searchResults.querySelectorAll(".search-result-item");
+          if (buttons.length === 0) return;
+          const clamped = ((newIndex % buttons.length) + buttons.length) % buttons.length;
+          state.search.activeIndex = clamped;
+          buttons.forEach(function (b, i) {
+            const isActive = i === clamped;
+            b.classList.toggle("active", isActive);
+            b.setAttribute("aria-selected", String(isActive));
+            if (isActive && b.scrollIntoView) {
+              b.scrollIntoView({ block: "nearest" });
+            }
+          });
+        }
+
+        function selectSearchItem(item) {
+          if (!item) return;
+          els.searchInput.value = item.title;
+          els.searchResults.classList.remove("visible");
+          setSearchOpen(false);
+          dropSearchPin(item.lat, item.lng, item.title, item.address || item.subtitle, item.svy || null);
+        }
+
+        async function runNominatimSearch(query) {
+          if (state.search.abortController) {
+            state.search.abortController.abort();
+          }
+          const controller = new AbortController();
+          state.search.abortController = controller;
+
+          renderSearchResults([], "Searching Singapore locations…");
+
+          try {
+            const url =
+              "https://nominatim.openstreetmap.org/search?format=json&countrycodes=sg&limit=5&q=" +
+              encodeURIComponent(query);
+
+            const resp = await fetch(url, {
+              headers: { Accept: "application/json" },
+              signal: controller.signal
+            });
+            if (!resp.ok) {
+              throw new Error("Search service returned HTTP " + resp.status);
+            }
+            const data = await resp.json();
+            const rawList = Array.isArray(data) ? data : [];
+
+            if (rawList.length === 0) {
+              renderSearchResults([], 'No Singapore results found for "' + query + '"');
+              return;
+            }
+
+            const mapped = rawList
+              .slice(0, 5)
+              .map(function (r) {
+                const lat = parseFloat(r.lat);
+                const lng = parseFloat(r.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+                const displayName = String(r.display_name || "").trim();
+                const firstSegment = displayName.split(",")[0].trim();
+                const title = (r.name && String(r.name).trim()) || firstSegment || query;
+                const address = displayName || title;
+                return {
+                  title: title,
+                  subtitle: address,
+                  address: address,
+                  lat: lat,
+                  lng: lng,
+                  svy: wgs84ToSvy21(lat, lng),
+                  isCoord: false
+                };
+              })
+              .filter(Boolean);
+
+            if (mapped.length === 0) {
+              renderSearchResults([], 'No mappable results for "' + query + '"');
+            } else {
+              renderSearchResults(mapped, null);
+            }
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            renderSearchResults(
+              [],
+              "Address search unavailable—you can still paste WGS84 or SVY21 coordinates directly."
+            );
+          }
+        }
+
+        function handleSearchInput() {
+          clearTimeout(state.search.debounceTimer);
+          updateSearchClearVisibility();
+
+          const raw = els.searchInput.value.trim();
+          if (!raw) {
+            if (state.search.abortController) {
+              state.search.abortController.abort();
+            }
+            renderSearchResults([], null);
+            return;
+          }
+
+          // 1. Check if raw coordinates (WGS84 or SVY21) were entered/pasted (never calls API)
+          const parsedCoord = parseManualCoordinates(raw);
+          if (parsedCoord) {
+            if (state.search.abortController) {
+              state.search.abortController.abort();
+            }
+            renderSearchResults(
+              [
+                {
+                  title: parsedCoord.title,
+                  subtitle: parsedCoord.subtitle,
+                  address: parsedCoord.kind === "svy21" ? "Converted via SVY21 (EPSG:3414)" : "Manual WGS84 jump",
+                  lat: parsedCoord.lat,
+                  lng: parsedCoord.lng,
+                  svy:
+                    parsedCoord.easting !== null && parsedCoord.northing !== null
+                      ? { easting: parsedCoord.easting, northing: parsedCoord.northing }
+                      : null,
+                  isCoord: true
+                }
+              ],
+              null
+            );
+            return;
+          }
+
+          // 2. Otherwise debounce OpenStreetMap Nominatim Singapore search
+          if (raw.length < 2) {
+            renderSearchResults([], null);
+            return;
+          }
+
+          state.search.debounceTimer = setTimeout(function () {
+            runNominatimSearch(raw);
+          }, 380);
+        }
+
+        els.searchToggleBtn.addEventListener("click", function () {
+          setSearchOpen(!state.search.open);
+        });
+
+        els.searchCollapseBtn.addEventListener("click", function () {
+          setSearchOpen(false);
+        });
+
+        els.searchClearBtn.addEventListener("click", function () {
+          const hadPin = Boolean(state.search.pinMarker);
+          clearSearchPin(true);
+          els.searchInput.focus();
+          if (hadPin) {
+            showToast("Search pin cleared");
+          }
+        });
+
+        els.quickClearPinBtn.addEventListener("click", function () {
+          clearSearchPin(true);
+          showToast("Search pin cleared");
+        });
+
+        els.searchInput.addEventListener("input", handleSearchInput);
+
+        els.searchInput.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            highlightSearchIndex(state.search.activeIndex + 1);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            highlightSearchIndex(state.search.activeIndex - 1);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const raw = els.searchInput.value.trim();
+            if (!raw) return;
+            const directCoord = parseManualCoordinates(raw);
+            if (directCoord) {
+              selectSearchItem({
+                title: directCoord.title,
+                subtitle: directCoord.subtitle,
+                address:
+                  directCoord.kind === "svy21"
+                    ? "Converted via SVY21 (EPSG:3414)"
+                    : "Manual WGS84 jump",
+                lat: directCoord.lat,
+                lng: directCoord.lng,
+                svy:
+                  directCoord.easting !== null && directCoord.northing !== null
+                    ? { easting: directCoord.easting, northing: directCoord.northing }
+                    : null,
+                isCoord: true
+              });
+              return;
+            }
+            if (state.search.results.length > 0) {
+              const target =
+                state.search.results[Math.max(0, state.search.activeIndex)] ||
+                state.search.results[0];
+              selectSearchItem(target);
+            } else {
+              runNominatimSearch(raw);
+            }
+          } else if (e.key === "Escape") {
+            setSearchOpen(false);
+          }
+        });
+
+        // Clicking outside the expanded search panel collapses it smoothly
+        document.addEventListener("click", function (e) {
+          if (
+            state.search.open &&
+            !els.searchPanel.contains(e.target) &&
+            !els.searchToggleBtn.contains(e.target)
+          ) {
+            setSearchOpen(false);
+          }
+        });
+
+        // Keyboard Escape closes search, inspector, or drawer
+        window.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            if (state.search.open) {
+              setSearchOpen(false);
+            } else if (state.selected) {
+              clearSelection(true);
+            } else if (state.drawerOpen) {
+              setDrawerOpen(false);
+            }
+          }
+        });
+
+        /* =====================================================================
+           14. Auto-Load Pre-Configured Local Geology Layers from ./data/
+           ===================================================================== */
+        async function loadStartupDataLayers() {
+          if (!Array.isArray(PRESET_DATA_LAYERS) || PRESET_DATA_LAYERS.length === 0) return;
+
+          // Fetch all preset GeoJSON files in parallel; silently ignore missing/unreadable files
+          const settled = await Promise.allSettled(
+            PRESET_DATA_LAYERS.map(async function (cfg) {
+              const resp = await fetch(cfg.url, { cache: "no-cache" });
+              if (!resp.ok) return null;
+              const text = await resp.text();
+              if (!text || text.trim().startsWith("<")) return null;
+              const parsed = JSON.parse(text);
+              if (
+                !parsed ||
+                (parsed.type !== "FeatureCollection" && parsed.type !== "Feature")
+              ) {
+                return null;
+              }
+              return { cfg: cfg, geojson: parsed };
+            })
+          );
+
+          // Register in deterministic bottom-to-top geological stacking order
+          let loadedCount = 0;
+          settled.forEach(function (result) {
+            if (result.status !== "fulfilled" || !result.value) return;
+            const cfg = result.value.cfg;
+            const geojson = result.value.geojson;
+            try {
+              const rec = addGeoJsonLayer(geojson, cfg.name, {
+                color: cfg.color,
+                opacity: cfg.opacity,
+                exactName: true
+              });
+              if (rec) loadedCount++;
+            } catch (_) {
+              // Fail silently if a preset layer is empty or malformed
+            }
+          });
+
+          if (loadedCount > 0) {
+            showToast(
+              "Loaded " +
+                loadedCount +
+                " geology " +
+                (loadedCount === 1 ? "layer" : "layers")
+            );
+          }
+        }
+
+        // Initial Render & Automatic Local Data Load
+        renderLayerList();
+        updateSearchClearVisibility();
+        updateCoordHUD(SINGAPORE_CENTER[0], SINGAPORE_CENTER[1], "Center");
+        loadStartupDataLayers();
+      })();
+    </script>
+  </body>
+</html>

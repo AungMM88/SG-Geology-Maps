@@ -1,0 +1,6 @@
+{
+  "name": "SG Geology Field Viewer",
+  "description": "Mobile-first Leaflet GIS viewer for loading and inspecting multi-layer Singapore geology shapefiles (.zip) and GeoJSON live in the browser.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
