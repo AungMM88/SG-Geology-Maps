@@ -2051,14 +2051,12 @@
         ];
 
         // Pre-configured local geology GeoJSON layers loaded automatically on startup
-        // Listed bottom-to-top (formations beneath structural lines and joint points)
+        // Listed bottom-to-top (bedrock & superficial beneath folds and faults)
         const PRESET_DATA_LAYERS = [
-          { url: "./data/bedrock.geojson", name: "Bedrock", color: "#c2410c", opacity: DEFAULT_OPACITY },
-          { url: "./data/engineering.geojson", name: "Engineering", color: "#0369a1", opacity: DEFAULT_OPACITY },
-          { url: "./data/superficial.geojson", name: "Superficial", color: "#b45309", opacity: DEFAULT_OPACITY },
-          { url: "./data/artificial.geojson", name: "Artificial", color: "#0f766e", opacity: DEFAULT_OPACITY },
-          { url: "./data/folds_faults.geojson", name: "Folds & Faults", color: "#be123c", opacity: DEFAULT_OPACITY },
-          { url: "./data/joints.geojson", name: "Joints", color: "#7e22ce", opacity: DEFAULT_OPACITY }
+          { url: "./data/New_GeoMap_2021_Bedrock.json", name: "Bedrock", color: "#c2410c", opacity: DEFAULT_OPACITY },
+          { url: "./data/New_GeoMap_2021_Superficial.json", name: "Superficial", color: "#b45309", opacity: DEFAULT_OPACITY },
+          { url: "./data/New_GeoMap_2021_Fold.json", name: "Folds", color: "#7e22ce", opacity: DEFAULT_OPACITY },
+          { url: "./data/New_GeoMap_2021_Fault.json", name: "Faults", color: "#be123c", opacity: DEFAULT_OPACITY }
         ];
 
         const PRIMARY_FIELD_CANDIDATES = [
