@@ -6,7 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#1e293b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SG Geology" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
     <title>SG Geology Field Viewer</title>
     <meta
       name="description"
@@ -1581,6 +1589,125 @@
         color: var(--ink-secondary);
       }
 
+      /* PWA Install Button, Offline Indicator & iOS Install Guide Modal */
+      .install-pwa-btn {
+        display: none;
+        appearance: none;
+        border: 1px solid #1e293b;
+        background: #1e293b;
+        color: #ffffff;
+        height: 44px;
+        padding: 0 13px;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 150ms var(--ease), transform 120ms var(--ease);
+      }
+
+      .install-pwa-btn.visible {
+        display: inline-flex;
+      }
+
+      .install-pwa-btn:hover {
+        background: #0f172a;
+      }
+
+      .install-pwa-btn:active {
+        transform: scale(0.97);
+      }
+
+      .offline-banner {
+        position: fixed;
+        top: calc(62px + var(--safe-top));
+        left: 50%;
+        z-index: 450;
+        transform: translateX(-50%);
+        display: none;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 12px;
+        border-radius: var(--radius-sm);
+        background: #b45309;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: var(--shadow-md);
+        white-space: nowrap;
+      }
+
+      .offline-banner.visible {
+        display: inline-flex;
+      }
+
+      .ios-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 680;
+        background: rgba(15, 23, 42, 0.48);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+
+      .ios-modal-backdrop.open {
+        display: flex;
+      }
+
+      .ios-modal {
+        width: 100%;
+        max-width: 360px;
+        background: var(--surface-solid);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        padding: 20px;
+      }
+
+      .ios-modal-title {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .ios-modal-steps {
+        margin: 0 0 18px;
+        padding-left: 18px;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: var(--ink-secondary);
+      }
+
+      .ios-modal-steps li + li {
+        margin-top: 6px;
+      }
+
+      .ios-modal-close {
+        width: 100%;
+        height: 44px;
+        appearance: none;
+        border: none;
+        border-radius: var(--radius-md);
+        background: #1e293b;
+        color: #ffffff;
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .ios-modal-close:hover {
+        background: #0f172a;
+      }
+
       .sr-only {
         position: absolute;
         width: 1px;
@@ -1764,8 +1891,32 @@
       <span id="coord-source" class="coord-source">Center</span>
     </button>
 
-    <!-- Right Thumb-Zone Controls: Zoom (Desktop) + Prominent Live GPS Button -->
+    <!-- Right Thumb-Zone Controls: Install PWA (when eligible) + Zoom (Desktop) + Live GPS -->
     <div class="map-right-controls">
+      <button
+        type="button"
+        id="install-pwa-btn"
+        class="install-pwa-btn"
+        aria-label="Install SG Geology Field Viewer app"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span id="install-pwa-label">Install App</span>
+      </button>
+
       <div class="zoom-group" aria-label="Map zoom controls">
         <button type="button" id="zoom-in-btn" class="zoom-btn" aria-label="Zoom in">
           <svg
@@ -1992,6 +2143,52 @@
 
       <div id="inspector-body" class="inspector-body"></div>
     </section>
+
+    <!-- Offline Mode Indicator -->
+    <div id="offline-banner" class="offline-banner" role="status" aria-live="polite">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <line x1="1" y1="1" x2="23" y2="23"></line>
+        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+      <span>Offline mode · Using cached geology data</span>
+    </div>
+
+    <!-- iOS Home Screen Install Guide Modal -->
+    <div
+      id="ios-install-modal"
+      class="ios-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ios-modal-title"
+      aria-hidden="true"
+    >
+      <div class="ios-modal">
+        <h2 id="ios-modal-title" class="ios-modal-title">Install on iPhone / iPad</h2>
+        <ol class="ios-modal-steps">
+          <li>Tap the <strong>Share</strong> button in Safari's bottom toolbar.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> to launch SG Geology full-screen offline in the field.</li>
+        </ol>
+        <button type="button" id="ios-modal-close-btn" class="ios-modal-close">
+          Got it
+        </button>
+      </div>
+    </div>
 
     <!-- Feedback Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -3998,7 +4195,7 @@
           // Fetch all preset GeoJSON files in parallel; silently ignore missing/unreadable files
           const settled = await Promise.allSettled(
             PRESET_DATA_LAYERS.map(async function (cfg) {
-              const resp = await fetch(cfg.url, { cache: "no-cache" });
+              const resp = await fetch(cfg.url);
               if (!resp.ok) return null;
               const text = await resp.text();
               if (!text || text.trim().startsWith("<")) return null;
@@ -4041,11 +4238,113 @@
           }
         }
 
-        // Initial Render & Automatic Local Data Load
+        /* =====================================================================
+           15. PWA Service Worker, In-App Install Prompt & Offline Indicator
+           ===================================================================== */
+        function initPWA() {
+          const installBtn = document.getElementById("install-pwa-btn");
+          const installLabel = document.getElementById("install-pwa-label");
+          const iosModal = document.getElementById("ios-install-modal");
+          const iosCloseBtn = document.getElementById("ios-modal-close-btn");
+          const offlineBanner = document.getElementById("offline-banner");
+
+          // Register Service Worker for offline app shell & GeoJSON caching
+          if ("serviceWorker" in navigator) {
+            window.addEventListener("load", function () {
+              navigator.serviceWorker.register("./sw.js").catch(function () {
+                // Ignore registration failure in restricted environments
+              });
+            });
+          }
+
+          // Connectivity indicator
+          function syncOnlineStatus(announceRecovery) {
+            const offline = navigator.onLine === false;
+            if (offlineBanner) {
+              offlineBanner.classList.toggle("visible", offline);
+            }
+            if (!offline && announceRecovery) {
+              showToast("Back online");
+            }
+          }
+
+          window.addEventListener("offline", function () {
+            syncOnlineStatus(false);
+          });
+          window.addEventListener("online", function () {
+            syncOnlineStatus(true);
+          });
+          syncOnlineStatus(false);
+
+          // Detect if already running as installed standalone PWA
+          const isStandalone =
+            (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+            window.navigator.standalone === true;
+
+          if (isStandalone || !installBtn) return;
+
+          const ua = (window.navigator.userAgent || "").toLowerCase();
+          const isIOS = /iphone|ipad|ipod/.test(ua);
+          let deferredPrompt = null;
+
+          if (isIOS) {
+            installLabel.textContent = "Install on iOS";
+            installBtn.classList.add("visible");
+          }
+
+          window.addEventListener("beforeinstallprompt", function (e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            installLabel.textContent = "Install App";
+            installBtn.classList.add("visible");
+          });
+
+          window.addEventListener("appinstalled", function () {
+            deferredPrompt = null;
+            installBtn.classList.remove("visible");
+            showToast("SG Geology installed to home screen");
+          });
+
+          installBtn.addEventListener("click", async function () {
+            if (deferredPrompt) {
+              deferredPrompt.prompt();
+              try {
+                const choice = await deferredPrompt.userChoice;
+                if (choice && choice.outcome === "accepted") {
+                  deferredPrompt = null;
+                  installBtn.classList.remove("visible");
+                }
+              } catch (_) {
+                // Ignore prompt cancellation errors
+              }
+            } else if (isIOS && iosModal) {
+              iosModal.classList.add("open");
+              iosModal.setAttribute("aria-hidden", "false");
+            }
+          });
+
+          function closeIOSModal() {
+            if (!iosModal) return;
+            iosModal.classList.remove("open");
+            iosModal.setAttribute("aria-hidden", "true");
+          }
+
+          if (iosCloseBtn) {
+            iosCloseBtn.addEventListener("click", closeIOSModal);
+          }
+          if (iosModal) {
+            iosModal.addEventListener("click", function (e) {
+              if (e.target === iosModal) closeIOSModal();
+            });
+          }
+        }
+
+        // Initial Render, Automatic Local Data Load & PWA Registration
         renderLayerList();
         updateSearchClearVisibility();
         updateCoordHUD(SINGAPORE_CENTER[0], SINGAPORE_CENTER[1], "Center");
         loadStartupDataLayers();
+        initPWA();
       })();
     </script>
   </body>

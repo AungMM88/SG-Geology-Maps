@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="badge-clip">
+      <rect x="0" y="0" width="512" height="512" rx="108" ry="108" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#badge-clip)">
+    <!-- Deep Slate Background (#1e293b) -->
+    <rect width="512" height="512" fill="#1e293b" />
+
+    <!-- Geological Strata Bands (Superficial Ochre, Bedrock Terracotta, Coastal Teal) -->
+    <path d="M0 304 C135 272, 235 338, 365 292 C430 270, 478 278, 512 290 L512 512 L0 512 Z" fill="#b45309" />
+    <path d="M0 364 C145 336, 260 398, 390 356 C448 338, 485 344, 512 354 L512 512 L0 512 Z" fill="#c2410c" />
+    <path d="M0 426 C155 404, 290 454, 415 418 C462 405, 492 412, 512 420 L512 512 L0 512 Z" fill="#0f766e" />
+
+    <!-- Subtle Fault Line Cut -->
+    <line x1="352" y1="246" x2="296" y2="496" stroke="#f8fafc" stroke-width="8" stroke-opacity="0.28" stroke-dasharray="18 14" stroke-linecap="round" />
+
+    <!-- Field Location Pin & Compass Target -->
+    <path
+      d="M256 96 C198 96, 152 142, 152 199 C152 269, 256 356, 256 356 C256 356, 360 269, 360 199 C360 142, 314 96, 256 96 Z"
+      fill="#ffffff"
+    />
+    <circle cx="256" cy="198" r="44" fill="#1e293b" />
+    <circle cx="256" cy="198" r="18" fill="#38bdf8" />
+  </g>
+</svg>
