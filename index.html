@@ -1328,6 +1328,107 @@
         color: var(--ink-secondary);
       }
 
+      /* Multi-Color Formation Swatch & Collapsible Legend in Drawer */
+      .swatch-wrap.is-multi {
+        cursor: default;
+        padding: 4px;
+      }
+
+      .swatch-multi {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 2px;
+        width: 18px;
+        height: 18px;
+      }
+
+      .swatch-multi-cell {
+        border-radius: 2px;
+      }
+
+      .legend-section {
+        margin-top: 6px;
+        padding-left: 34px;
+      }
+
+      .legend-toggle-btn {
+        appearance: none;
+        border: none;
+        background: transparent;
+        width: 100%;
+        min-height: 36px;
+        padding: 4px 6px;
+        margin-left: -6px;
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        transition: background-color 140ms var(--ease), color 140ms var(--ease);
+      }
+
+      .legend-toggle-btn:hover {
+        background: var(--surface-subtle);
+        color: var(--ink);
+      }
+
+      .legend-chevron {
+        transition: transform 160ms var(--ease);
+        flex-shrink: 0;
+      }
+
+      .legend-toggle-btn[aria-expanded="true"] .legend-chevron {
+        transform: rotate(180deg);
+      }
+
+      .legend-list {
+        display: none;
+        margin-top: 4px;
+        padding: 4px 0 2px;
+        border-top: 1px solid rgba(15, 23, 42, 0.07);
+      }
+
+      .legend-list.open {
+        display: block;
+      }
+
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 0;
+      }
+
+      .legend-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1.5px solid currentColor;
+        flex-shrink: 0;
+      }
+
+      .legend-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 12px;
+        color: var(--ink);
+        line-height: 1.3;
+      }
+
+      .legend-code {
+        flex-shrink: 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink-muted);
+      }
+
       .drawer-footer {
         padding: 12px 16px;
         border-top: 1px solid var(--border);
@@ -1472,6 +1573,34 @@
         -webkit-overflow-scrolling: touch;
         flex: 1 1 auto;
         padding: 4px 16px 16px;
+      }
+
+      .geo-summary-divider {
+        margin: 8px 0 4px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .attr-formation-val {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .attr-formation-swatch {
+        width: 11px;
+        height: 11px;
+        border-radius: 2.5px;
+        flex-shrink: 0;
+      }
+
+      .attr-code-inline {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-secondary);
       }
 
       .attr-table {
@@ -2230,6 +2359,7 @@
         const SINGAPORE_CENTER = [1.3521, 103.8198];
         const DEFAULT_ZOOM = 12;
         const DEFAULT_OPACITY = 0.6;
+        const FORMATION_DEFAULT_OPACITY = 0.65;
 
         // Distinct, high-contrast geological map colors legible over OneMap & Satellite
         const GEO_PALETTE = [
@@ -2247,27 +2377,109 @@
           "#6d28d9"  // Metamorphic Violet
         ];
 
-        // Pre-configured local geology GeoJSON layers loaded automatically on startup
+        // Curated high-contrast geological color dictionary by LEX_DESC formation name
+        const FORMATION_COLORS = {
+          // Superficial Formations
+          "Jalan Besar Formation": "#eab308",
+          "Kranji Formation": "#10b981",
+          "Tekong Formation": "#38bdf8",
+          "Rochor Clay Formation": "#0d9488",
+          "Tanjong Rhu Clay Formation": "#06b6d4",
+          "Bedok Formation": "#f97316",
+          "Semakau Formation": "#84cc16",
+          "Fort Canning Formation": "#d97706",
+
+          // Bedrock — Bukit Timah Centre & Igneous Plutons
+          "Dairy Farm Granite–microgranite Pluton": "#e11d48",
+          "Choa Chu Kang Granodiorite–tonalite Pluton": "#f43f5e",
+          "Simpang Granite Pluton": "#be123c",
+          "Pulau Ubin Granite Pluton": "#db2777",
+          "Gombak Gabbro–granite Pluton": "#9f1239",
+          "Bukit Timah Centre mafic intrusive rocks, undifferentiated": "#881337",
+          "Pulau Sekudu Quartz-monzonite Pluton": "#c026d3",
+          "Granitic rocks of unknown affinity": "#ec4899",
+
+          // Bedrock — Jurong Group
+          "Boon Lay Formation": "#2563eb",
+          "Pandan Formation": "#0284c7",
+          "Pulau Ayer Chawan Formation": "#4f46e5",
+          "Clementi Member": "#7c3aed",
+          "Kent Ridge Member": "#9333ea",
+          "Tuas Formation": "#1d4ed8",
+          "Nanyang Member": "#6366f1",
+
+          // Bedrock — Sentosa Group & Other Sedimentary / Volcanic Units
+          "Tanjong Rimau Formation": "#c2410c",
+          "Fort Siloso Formation": "#ea580c",
+          "Kusu Formation": "#16a34a",
+          "Bukit Batok Formation": "#a16207",
+          "Buona Vista Formation": "#65a30d",
+          "Sajahat Formation": "#7e22ce",
+          "Pengerang Formation": "#0f766e"
+        };
+
+        // Expanded high-contrast fallback palette for any additional/custom LEX_DESC formations
+        const FORMATION_FALLBACK_PALETTE = [
+          "#e11d48", "#2563eb", "#059669", "#d97706", "#7c3aed",
+          "#0891b2", "#ea580c", "#4f46e5", "#16a34a", "#be123c",
+          "#0284c7", "#ca8a04", "#9333ea", "#0d9488", "#dc2626",
+          "#65a30d", "#c026d3", "#1d4ed8", "#b45309", "#15803d"
+        ];
+
+        // Pre-configured built-in geology GeoJSON layers loaded automatically on startup
         // Listed bottom-to-top (bedrock & superficial beneath folds and faults)
         const PRESET_DATA_LAYERS = [
-          { url: "./data/New_GeoMap_2021_Bedrock.json", name: "Bedrock", color: "#c2410c", opacity: DEFAULT_OPACITY },
-          { url: "./data/New_GeoMap_2021_Superficial.json", name: "Superficial", color: "#b45309", opacity: DEFAULT_OPACITY },
-          { url: "./data/New_GeoMap_2021_Fold.json", name: "Folds", color: "#7e22ce", opacity: DEFAULT_OPACITY },
-          { url: "./data/New_GeoMap_2021_Fault.json", name: "Faults", color: "#be123c", opacity: DEFAULT_OPACITY }
+          {
+            url: "./data/New_GeoMap_2021_Bedrock.json",
+            name: "Bedrock",
+            color: "#c2410c",
+            opacity: FORMATION_DEFAULT_OPACITY,
+            colorByFormation: true,
+            isDefault: true,
+            locked: true
+          },
+          {
+            url: "./data/New_GeoMap_2021_Superficial.json",
+            name: "Superficial",
+            color: "#b45309",
+            opacity: FORMATION_DEFAULT_OPACITY,
+            colorByFormation: true,
+            isDefault: true,
+            locked: true
+          },
+          {
+            url: "./data/New_GeoMap_2021_Fold.json",
+            name: "Folds",
+            color: "#7c3aed",
+            opacity: 0.85,
+            isDefault: true,
+            locked: true
+          },
+          {
+            url: "./data/New_GeoMap_2021_Fault.json",
+            name: "Faults",
+            color: "#dc2626",
+            opacity: 0.9,
+            isDefault: true,
+            locked: true
+          }
         ];
 
         const PRIMARY_FIELD_CANDIDATES = [
+          "LEX_DESC",
           "FORMATION",
           "FM_NAME",
           "UNIT",
           "UNIT_NAME",
           "GEOL_UNIT",
+          "RCS_DESC",
           "LITHOLOGY",
           "LITH",
           "ROCK_TYPE",
           "ROCK_UNIT",
           "GEOLOGY",
           "STRATIGRAPHY",
+          "FAULT",
           "FAULT_NAME",
           "FAULT_TYPE",
           "FOLD_TYPE",
@@ -2853,18 +3065,94 @@
         });
 
         /* =====================================================================
-           9. Feature Styling & Tap-to-Inspect Highlighting
+           9. Feature Styling (Formation-Aware) & Tap-to-Inspect Highlighting
            ===================================================================== */
-        function computeFeatureStyle(layerRecord, geomType) {
+        function getFormationKey(props) {
+          if (!props || typeof props !== "object") return "";
+          const candidates = [
+            props.LEX_DESC,
+            props.CODE,
+            props.GROUP,
+            props.GROUP_,
+            props.RCS_DESC
+          ];
+          for (let i = 0; i < candidates.length; i++) {
+            const v = candidates[i];
+            if (v !== null && v !== undefined && String(v).trim() !== "") {
+              return String(v).trim();
+            }
+          }
+          return "";
+        }
+
+        function getFormationColor(formationKey, fallbackColor) {
+          if (!formationKey) return fallbackColor || "#64748b";
+          if (FORMATION_COLORS[formationKey]) {
+            return FORMATION_COLORS[formationKey];
+          }
+          // Case-insensitive & dash-normalized lookup
+          const norm = formationKey.toLowerCase().replace(/[–—-]/g, "-").trim();
+          const knownKeys = Object.keys(FORMATION_COLORS);
+          for (let i = 0; i < knownKeys.length; i++) {
+            if (knownKeys[i].toLowerCase().replace(/[–—-]/g, "-").trim() === norm) {
+              return FORMATION_COLORS[knownKeys[i]];
+            }
+          }
+          // Deterministic hash into high-contrast fallback palette
+          let hash = 2166136261;
+          for (let j = 0; j < norm.length; j++) {
+            hash ^= norm.charCodeAt(j);
+            hash = Math.imul(hash, 16777619);
+          }
+          const idx = Math.abs(hash) % FORMATION_FALLBACK_PALETTE.length;
+          return FORMATION_FALLBACK_PALETTE[idx];
+        }
+
+        function getFeatureColor(layerRecord, feature) {
+          if (layerRecord.colorByFormation && feature && feature.properties) {
+            const key = getFormationKey(feature.properties);
+            if (key) {
+              return getFormationColor(key, layerRecord.color);
+            }
+          }
+          return layerRecord.color;
+        }
+
+        function buildFormationLegend(geojson, fallbackColor) {
+          const mapByKey = new Map();
+          const features = (geojson && geojson.features) || [];
+          for (let i = 0; i < features.length; i++) {
+            const props = (features[i] && features[i].properties) || {};
+            const key = getFormationKey(props);
+            if (!key) continue;
+            if (!mapByKey.has(key)) {
+              const codeVal = props.CODE !== null && props.CODE !== undefined ? String(props.CODE).trim() : "";
+              mapByKey.set(key, {
+                key: key,
+                label: key,
+                code: codeVal,
+                color: getFormationColor(key, fallbackColor),
+                count: 0
+              });
+            }
+            mapByKey.get(key).count++;
+          }
+          return Array.from(mapByKey.values()).sort(function (a, b) {
+            return a.label.localeCompare(b.label);
+          });
+        }
+
+        function computeFeatureStyle(layerRecord, geomType, feature) {
           const op = layerRecord.opacity;
-          const strokeColor = darkenHex(layerRecord.color, 0.72);
+          const baseColor = getFeatureColor(layerRecord, feature);
+          const strokeColor = darkenHex(baseColor, 0.68);
           const strokeOpacity = Math.min(1, op + 0.28);
 
           if (geomType === "LineString" || geomType === "MultiLineString") {
             return {
-              color: layerRecord.color,
+              color: baseColor,
               weight: 3.5,
-              opacity: Math.max(0.15, Math.min(1, op + 0.22)),
+              opacity: Math.max(0.2, Math.min(1, op + 0.15)),
               lineCap: "round",
               lineJoin: "round"
             };
@@ -2876,7 +3164,7 @@
               color: "#ffffff",
               weight: 1.75,
               opacity: Math.min(1, op + 0.35),
-              fillColor: layerRecord.color,
+              fillColor: baseColor,
               fillOpacity: Math.max(0.15, op)
             };
           }
@@ -2884,14 +3172,15 @@
           // Polygon / MultiPolygon
           return {
             color: strokeColor,
-            weight: 1.5,
+            weight: 1.25,
             opacity: strokeOpacity,
-            fillColor: layerRecord.color,
+            fillColor: baseColor,
             fillOpacity: op
           };
         }
 
-        function computeHighlightStyle(layerRecord, geomType) {
+        function computeHighlightStyle(layerRecord, geomType, feature) {
+          const baseColor = getFeatureColor(layerRecord, feature);
           if (geomType === "LineString" || geomType === "MultiLineString") {
             return {
               color: "#0ea5e9",
@@ -2913,8 +3202,8 @@
             color: "#0f172a",
             weight: 3,
             opacity: 1,
-            fillColor: layerRecord.color,
-            fillOpacity: Math.min(0.92, Math.max(0.65, layerRecord.opacity + 0.2))
+            fillColor: baseColor,
+            fillOpacity: Math.min(0.92, Math.max(0.7, layerRecord.opacity + 0.2))
           };
         }
 
@@ -2923,7 +3212,7 @@
             const sel = state.selected;
             if (sel.featureLayer && typeof sel.featureLayer.setStyle === "function") {
               const gType = sel.feature && sel.feature.geometry ? sel.feature.geometry.type : "Polygon";
-              sel.featureLayer.setStyle(computeFeatureStyle(sel.layerRecord, gType));
+              sel.featureLayer.setStyle(computeFeatureStyle(sel.layerRecord, gType, sel.feature));
             }
             state.selected = null;
           }
@@ -2959,6 +3248,31 @@
           return "Feature #" + fallbackIndex;
         }
 
+        function appendAttrRow(tbody, label, valueNodeOrText, isEmpty, isNumber) {
+          const tr = document.createElement("tr");
+          tr.className = "attr-row";
+
+          const tdKey = document.createElement("th");
+          tdKey.scope = "row";
+          tdKey.className = "attr-key";
+          tdKey.textContent = label;
+
+          const tdVal = document.createElement("td");
+          tdVal.className = "attr-val";
+          if (isEmpty) tdVal.classList.add("is-empty");
+          if (isNumber) tdVal.classList.add("is-number");
+
+          if (valueNodeOrText instanceof Node) {
+            tdVal.appendChild(valueNodeOrText);
+          } else {
+            tdVal.textContent = valueNodeOrText;
+          }
+
+          tr.appendChild(tdKey);
+          tr.appendChild(tdVal);
+          tbody.appendChild(tr);
+        }
+
         function openInspector(layerRecord, featureLayer, feature, latlng, featureIndex) {
           // Close mobile layer drawer if open so inspector is unobstructed
           if (window.innerWidth < 1024 && state.drawerOpen) {
@@ -2968,8 +3282,10 @@
           clearSelection(false);
 
           const geomType = feature && feature.geometry ? feature.geometry.type : "Feature";
+          const featureColor = getFeatureColor(layerRecord, feature);
+
           if (featureLayer && typeof featureLayer.setStyle === "function") {
-            featureLayer.setStyle(computeHighlightStyle(layerRecord, geomType));
+            featureLayer.setStyle(computeHighlightStyle(layerRecord, geomType, feature));
             if (typeof featureLayer.bringToFront === "function") {
               featureLayer.bringToFront();
             }
@@ -2992,17 +3308,12 @@
           els.inspectorMeta.textContent = "";
           const swatchDot = document.createElement("span");
           swatchDot.className = "inspector-color-dot";
-          swatchDot.style.backgroundColor = layerRecord.color;
+          swatchDot.style.backgroundColor = featureColor;
           els.inspectorMeta.appendChild(swatchDot);
 
           const metaText = document.createElement("span");
-          metaText.textContent =
-            layerRecord.name +
-            " · " +
-            geomType +
-            " · " +
-            entries.length +
-            (entries.length === 1 ? " field" : " fields");
+          const codeHint = props.CODE ? " · " + String(props.CODE).trim() : "";
+          metaText.textContent = layerRecord.name + codeHint + " · " + geomType;
           els.inspectorMeta.appendChild(metaText);
 
           if (latlng) {
@@ -3010,7 +3321,7 @@
             updateCoordHUD(latlng.lat, latlng.lng, "Selected");
           }
 
-          // Render scrollable .dbf attribute table safely via textContent
+          // Render geological summary (Formation, Group, Lithology) + remaining attribute fields
           els.inspectorBody.textContent = "";
           if (entries.length === 0) {
             const emptyDiv = document.createElement("div");
@@ -3018,50 +3329,111 @@
             emptyDiv.textContent = "No attribute fields found in this feature.";
             els.inspectorBody.appendChild(emptyDiv);
           } else {
-            const table = document.createElement("table");
-            table.className = "attr-table";
-            const tbody = document.createElement("tbody");
+            const hasGeoSchema =
+              props.LEX_DESC !== undefined ||
+              props.RCS_DESC !== undefined ||
+              props.GROUP !== undefined ||
+              props.GROUP_ !== undefined ||
+              props.GROUP_CODE !== undefined;
 
-            entries.forEach(function (pair) {
-              const key = pair[0];
-              const rawVal = pair[1];
-              const tr = document.createElement("tr");
-              tr.className = "attr-row";
+            const handledKeys = new Set();
 
-              const tdKey = document.createElement("th");
-              tdKey.scope = "row";
-              tdKey.className = "attr-key";
-              tdKey.textContent = key;
+            if (hasGeoSchema) {
+              const summaryTable = document.createElement("table");
+              summaryTable.className = "attr-table";
+              const summaryBody = document.createElement("tbody");
 
-              const tdVal = document.createElement("td");
-              tdVal.className = "attr-val";
+              // Formation: LEX_DESC (CODE)
+              const lex = props.LEX_DESC ? String(props.LEX_DESC).trim() : "";
+              const code = props.CODE ? String(props.CODE).trim() : "";
+              if (lex || code) {
+                const wrap = document.createElement("span");
+                wrap.className = "attr-formation-val";
+                const sw = document.createElement("span");
+                sw.className = "attr-formation-swatch";
+                sw.style.backgroundColor = featureColor;
+                wrap.appendChild(sw);
 
-              if (rawVal === null || rawVal === undefined || String(rawVal).trim() === "") {
-                tdVal.classList.add("is-empty");
-                tdVal.textContent = "—";
-              } else if (typeof rawVal === "number") {
-                tdVal.classList.add("is-number");
-                tdVal.textContent = Number.isInteger(rawVal)
-                  ? rawVal.toLocaleString()
-                  : Number(rawVal.toFixed(6)).toString();
-              } else if (typeof rawVal === "object") {
-                tdVal.classList.add("is-number");
-                tdVal.textContent = JSON.stringify(rawVal);
-              } else {
-                const strVal = String(rawVal).trim();
-                if (/^-?\d+(\.\d+)?$/.test(strVal)) {
-                  tdVal.classList.add("is-number");
+                const txt = document.createElement("span");
+                txt.textContent = lex || code;
+                wrap.appendChild(txt);
+
+                if (lex && code) {
+                  const codeSpan = document.createElement("span");
+                  codeSpan.className = "attr-code-inline";
+                  codeSpan.textContent = "(" + code + ")";
+                  wrap.appendChild(codeSpan);
                 }
-                tdVal.textContent = strVal;
+                appendAttrRow(summaryBody, "Formation", wrap, false, false);
+              } else {
+                appendAttrRow(summaryBody, "Formation", "—", true, false);
               }
 
-              tr.appendChild(tdKey);
-              tr.appendChild(tdVal);
-              tbody.appendChild(tr);
+              // Group: GROUP (GROUP_CODE) — supports both GROUP and shapefile GROUP_
+              const grp = props.GROUP
+                ? String(props.GROUP).trim()
+                : props.GROUP_
+                  ? String(props.GROUP_).trim()
+                  : "";
+              const grpCode = props.GROUP_CODE ? String(props.GROUP_CODE).trim() : "";
+              if (grp || grpCode) {
+                const grpText = grp && grpCode ? grp + " (" + grpCode + ")" : grp || grpCode;
+                appendAttrRow(summaryBody, "Group", grpText, false, false);
+              } else {
+                appendAttrRow(summaryBody, "Group", "—", true, false);
+              }
+
+              // Lithology: RCS_DESC
+              const rcs = props.RCS_DESC ? String(props.RCS_DESC).trim() : "";
+              appendAttrRow(summaryBody, "Lithology", rcs || "—", !rcs, false);
+
+              summaryTable.appendChild(summaryBody);
+              els.inspectorBody.appendChild(summaryTable);
+
+              ["LEX_DESC", "CODE", "GROUP", "GROUP_", "GROUP_CODE", "RCS_DESC"].forEach(function (k) {
+                handledKeys.add(k);
+              });
+            }
+
+            const remainingEntries = entries.filter(function (pair) {
+              return !handledKeys.has(pair[0]);
             });
 
-            table.appendChild(tbody);
-            els.inspectorBody.appendChild(table);
+            if (remainingEntries.length > 0) {
+              if (hasGeoSchema) {
+                const divider = document.createElement("div");
+                divider.className = "geo-summary-divider";
+                divider.textContent = "Additional Attributes";
+                els.inspectorBody.appendChild(divider);
+              }
+
+              const table = document.createElement("table");
+              table.className = "attr-table";
+              const tbody = document.createElement("tbody");
+
+              remainingEntries.forEach(function (pair) {
+                const key = pair[0];
+                const rawVal = pair[1];
+
+                if (rawVal === null || rawVal === undefined || String(rawVal).trim() === "") {
+                  appendAttrRow(tbody, key, "—", true, false);
+                } else if (typeof rawVal === "number") {
+                  const formatted = Number.isInteger(rawVal)
+                    ? rawVal.toLocaleString()
+                    : Number(rawVal.toFixed(6)).toString();
+                  appendAttrRow(tbody, key, formatted, false, true);
+                } else if (typeof rawVal === "object") {
+                  appendAttrRow(tbody, key, JSON.stringify(rawVal), false, true);
+                } else {
+                  const strVal = String(rawVal).trim();
+                  const looksNum = /^-?\d+(\.\d+)?$/.test(strVal);
+                  appendAttrRow(tbody, key, strVal, false, looksNum);
+                }
+              });
+
+              table.appendChild(tbody);
+              els.inspectorBody.appendChild(table);
+            }
           }
 
           els.inspectorBody.scrollTop = 0;
@@ -3150,15 +3522,42 @@
             state.colorCursor++;
           }
 
+          const geomKind = detectGeometryKind(geojson);
+          const hasFormationProps =
+            geomKind === "Polygon" &&
+            geojson.features.some(function (f) {
+              return Boolean(f && f.properties && getFormationKey(f.properties));
+            });
+          const colorByFormation =
+            opts.colorByFormation !== undefined
+              ? Boolean(opts.colorByFormation && geomKind === "Polygon")
+              : Boolean(
+                  geomKind === "Polygon" &&
+                    geojson.features.some(function (f) {
+                      return Boolean(f && f.properties && f.properties.LEX_DESC);
+                    })
+                );
+
+          const legendEntries =
+            colorByFormation && hasFormationProps ? buildFormationLegend(geojson, color) : [];
+
+          const isDefault = Boolean(opts.isDefault || opts.locked);
+          const defaultOp = colorByFormation ? FORMATION_DEFAULT_OPACITY : DEFAULT_OPACITY;
+
           const layerRecord = {
             id: "layer-" + state.nextLayerId++,
             name: opts.exactName ? String(rawName) : cleanLayerName(rawName),
             color: color,
-            opacity: typeof opts.opacity === "number" ? opts.opacity : DEFAULT_OPACITY,
+            opacity: typeof opts.opacity === "number" ? opts.opacity : defaultOp,
             visible: opts.visible !== undefined ? Boolean(opts.visible) : true,
-            geomKind: detectGeometryKind(geojson),
+            geomKind: geomKind,
             featureCount: geojson.features.length,
             reprojectedFromSvy21: reprojectedFromSvy21,
+            colorByFormation: colorByFormation && legendEntries.length > 0,
+            legendEntries: legendEntries,
+            legendOpen: false,
+            isDefault: isDefault,
+            locked: isDefault,
             leafletLayer: null
           };
 
@@ -3168,12 +3567,15 @@
             renderer: canvasRenderer,
             style: function (feature) {
               const gType = feature && feature.geometry ? feature.geometry.type : "Polygon";
-              return computeFeatureStyle(layerRecord, gType);
+              return computeFeatureStyle(layerRecord, gType, feature);
             },
             pointToLayer: function (feature, latlng) {
               return L.circleMarker(
                 latlng,
-                Object.assign({ renderer: canvasRenderer }, computeFeatureStyle(layerRecord, "Point"))
+                Object.assign(
+                  { renderer: canvasRenderer },
+                  computeFeatureStyle(layerRecord, "Point", feature)
+                )
               );
             },
             onEachFeature: function (feature, featureLayer) {
@@ -3207,8 +3609,8 @@
             if (typeof subLayer.setStyle === "function") {
               subLayer.setStyle(
                 isSelected
-                  ? computeHighlightStyle(layerRecord, gType)
-                  : computeFeatureStyle(layerRecord, gType)
+                  ? computeHighlightStyle(layerRecord, gType, subLayer.feature)
+                  : computeFeatureStyle(layerRecord, gType, subLayer.feature)
               );
             }
           });
@@ -3237,6 +3639,9 @@
           });
           if (idx === -1) return;
           const record = state.layers[idx];
+
+          // Prevent removing locked built-in geology layers
+          if (record.isDefault || record.locked) return;
 
           if (state.selected && state.selected.layerRecord.id === record.id) {
             clearSelection(true);
@@ -3373,41 +3778,61 @@
             });
             checkLabel.appendChild(checkbox);
 
-            // Geometry-aware color swatch + native color picker
-            const swatchWrap = document.createElement("label");
-            swatchWrap.className = "swatch-wrap";
-            swatchWrap.title = "Change layer color";
+            // Geometry-aware color swatch (multi-color grid for formation layers, editable picker for flat layers)
+            let swatchWrap;
+            let swatchShape = null;
 
-            const swatchShape = document.createElement("span");
-            if (rec.geomKind === "Line") {
-              swatchShape.className = "swatch-line";
-              swatchShape.style.backgroundColor = rec.color;
-            } else if (rec.geomKind === "Point") {
-              swatchShape.className = "swatch-point";
-              swatchShape.style.backgroundColor = rec.color;
-            } else {
-              swatchShape.className = "swatch-polygon";
-              swatchShape.style.color = darkenHex(rec.color, 0.72);
-              swatchShape.style.backgroundColor = rec.color;
-              swatchShape.style.opacity = String(Math.max(0.35, rec.opacity));
-            }
+            if (rec.colorByFormation && rec.legendEntries && rec.legendEntries.length > 0) {
+              swatchWrap = document.createElement("div");
+              swatchWrap.className = "swatch-wrap is-multi";
+              swatchWrap.title = "Colored by geological formation";
 
-            const colorInput = document.createElement("input");
-            colorInput.type = "color";
-            colorInput.className = "swatch-color-input";
-            colorInput.value = rec.color;
-            colorInput.setAttribute("aria-label", "Color for " + rec.name);
-            colorInput.addEventListener("input", function () {
-              rec.color = colorInput.value;
-              if (rec.geomKind === "Polygon") {
-                swatchShape.style.color = darkenHex(rec.color, 0.72);
+              const multiGrid = document.createElement("div");
+              multiGrid.className = "swatch-multi";
+              for (let c = 0; c < 4; c++) {
+                const cell = document.createElement("span");
+                cell.className = "swatch-multi-cell";
+                const entry = rec.legendEntries[c % rec.legendEntries.length];
+                cell.style.backgroundColor = entry.color;
+                multiGrid.appendChild(cell);
               }
-              swatchShape.style.backgroundColor = rec.color;
-              refreshLayerStyle(rec);
-            });
+              swatchWrap.appendChild(multiGrid);
+            } else {
+              swatchWrap = document.createElement("label");
+              swatchWrap.className = "swatch-wrap";
+              swatchWrap.title = "Change layer color";
 
-            swatchWrap.appendChild(swatchShape);
-            swatchWrap.appendChild(colorInput);
+              swatchShape = document.createElement("span");
+              if (rec.geomKind === "Line") {
+                swatchShape.className = "swatch-line";
+                swatchShape.style.backgroundColor = rec.color;
+              } else if (rec.geomKind === "Point") {
+                swatchShape.className = "swatch-point";
+                swatchShape.style.backgroundColor = rec.color;
+              } else {
+                swatchShape.className = "swatch-polygon";
+                swatchShape.style.color = darkenHex(rec.color, 0.72);
+                swatchShape.style.backgroundColor = rec.color;
+                swatchShape.style.opacity = String(Math.max(0.35, rec.opacity));
+              }
+
+              const colorInput = document.createElement("input");
+              colorInput.type = "color";
+              colorInput.className = "swatch-color-input";
+              colorInput.value = rec.color;
+              colorInput.setAttribute("aria-label", "Color for " + rec.name);
+              colorInput.addEventListener("input", function () {
+                rec.color = colorInput.value;
+                if (rec.geomKind === "Polygon") {
+                  swatchShape.style.color = darkenHex(rec.color, 0.72);
+                }
+                swatchShape.style.backgroundColor = rec.color;
+                refreshLayerStyle(rec);
+              });
+
+              swatchWrap.appendChild(swatchShape);
+              swatchWrap.appendChild(colorInput);
+            }
 
             // Layer Name & Quiet Metadata
             const info = document.createElement("div");
@@ -3426,17 +3851,22 @@
                 : rec.geomKind === "Point"
                   ? "Points"
                   : "Polygons";
+            const formationMeta =
+              rec.colorByFormation && rec.legendEntries.length > 0
+                ? " · " + rec.legendEntries.length + " formations"
+                : "";
             metaEl.textContent =
               kindLabel +
               " · " +
               rec.featureCount.toLocaleString() +
               (rec.featureCount === 1 ? " feature" : " features") +
+              formationMeta +
               (rec.reprojectedFromSvy21 ? " · SVY21→WGS84" : "");
 
             info.appendChild(nameEl);
             info.appendChild(metaEl);
 
-            // Actions: Zoom to Extent + Remove
+            // Actions: Zoom to Extent (+ Remove ONLY for custom user-uploaded layers)
             const actions = document.createElement("div");
             actions.className = "layer-actions";
 
@@ -3457,24 +3887,26 @@
               fitToLayerBounds(rec);
             });
 
-            const removeBtn = document.createElement("button");
-            removeBtn.type = "button";
-            removeBtn.className = "layer-remove-btn";
-            removeBtn.textContent = "Remove";
-            removeBtn.setAttribute("aria-label", "Remove " + rec.name);
-            removeBtn.addEventListener("click", function () {
-              removeLayer(rec.id);
-            });
-
             actions.appendChild(zoomBtn);
-            actions.appendChild(removeBtn);
+
+            if (!rec.isDefault && !rec.locked) {
+              const removeBtn = document.createElement("button");
+              removeBtn.type = "button";
+              removeBtn.className = "layer-remove-btn";
+              removeBtn.textContent = "Remove";
+              removeBtn.setAttribute("aria-label", "Remove " + rec.name);
+              removeBtn.addEventListener("click", function () {
+                removeLayer(rec.id);
+              });
+              actions.appendChild(removeBtn);
+            }
 
             topRow.appendChild(checkLabel);
             topRow.appendChild(swatchWrap);
             topRow.appendChild(info);
             topRow.appendChild(actions);
 
-            // Row 2: Opacity Slider (Default 60%)
+            // Row 2: Opacity Slider
             const opacityRow = document.createElement("div");
             opacityRow.className = "layer-opacity-row";
 
@@ -3495,13 +3927,18 @@
             opValue.className = "opacity-value";
             opValue.textContent = Math.round(rec.opacity * 100) + "%";
 
+            const legendSwatches = [];
+
             slider.addEventListener("input", function () {
               const pct = parseInt(slider.value, 10);
               rec.opacity = pct / 100;
               opValue.textContent = pct + "%";
-              if (rec.geomKind === "Polygon") {
+              if (swatchShape && rec.geomKind === "Polygon") {
                 swatchShape.style.opacity = String(Math.max(0.2, rec.opacity));
               }
+              legendSwatches.forEach(function (sw) {
+                sw.style.opacity = String(Math.max(0.25, rec.opacity));
+              });
               refreshLayerStyle(rec);
             });
 
@@ -3511,6 +3948,81 @@
 
             item.appendChild(topRow);
             item.appendChild(opacityRow);
+
+            // Row 3: Collapsible Formation Legend (for formation-colored layers)
+            if (rec.colorByFormation && rec.legendEntries && rec.legendEntries.length > 0) {
+              const legendSection = document.createElement("div");
+              legendSection.className = "legend-section";
+
+              const legendList = document.createElement("div");
+              legendList.className = "legend-list" + (rec.legendOpen ? " open" : "");
+
+              const toggleBtn = document.createElement("button");
+              toggleBtn.type = "button";
+              toggleBtn.className = "legend-toggle-btn";
+              toggleBtn.setAttribute("aria-expanded", String(Boolean(rec.legendOpen)));
+
+              const toggleLabel = document.createElement("span");
+              toggleLabel.textContent =
+                "Formation Legend · " + rec.legendEntries.length + " units";
+
+              const chevronSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+              chevronSvg.setAttribute("width", "15");
+              chevronSvg.setAttribute("height", "15");
+              chevronSvg.setAttribute("viewBox", "0 0 24 24");
+              chevronSvg.setAttribute("fill", "none");
+              chevronSvg.setAttribute("stroke", "currentColor");
+              chevronSvg.setAttribute("stroke-width", "2.2");
+              chevronSvg.setAttribute("stroke-linecap", "round");
+              chevronSvg.setAttribute("stroke-linejoin", "round");
+              chevronSvg.setAttribute("aria-hidden", "true");
+              chevronSvg.classList.add("legend-chevron");
+              const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+              poly.setAttribute("points", "6 9 12 15 18 9");
+              chevronSvg.appendChild(poly);
+
+              toggleBtn.appendChild(toggleLabel);
+              toggleBtn.appendChild(chevronSvg);
+
+              toggleBtn.addEventListener("click", function () {
+                rec.legendOpen = !rec.legendOpen;
+                legendList.classList.toggle("open", rec.legendOpen);
+                toggleBtn.setAttribute("aria-expanded", String(rec.legendOpen));
+              });
+
+              rec.legendEntries.forEach(function (entry) {
+                const row = document.createElement("div");
+                row.className = "legend-row";
+
+                const sw = document.createElement("span");
+                sw.className = "legend-swatch";
+                sw.style.color = darkenHex(entry.color, 0.68);
+                sw.style.backgroundColor = entry.color;
+                sw.style.opacity = String(Math.max(0.25, rec.opacity));
+                legendSwatches.push(sw);
+
+                const lbl = document.createElement("span");
+                lbl.className = "legend-label";
+                lbl.textContent = entry.label;
+
+                row.appendChild(sw);
+                row.appendChild(lbl);
+
+                if (entry.code && entry.code !== entry.label) {
+                  const codeEl = document.createElement("span");
+                  codeEl.className = "legend-code";
+                  codeEl.textContent = entry.code;
+                  row.appendChild(codeEl);
+                }
+
+                legendList.appendChild(row);
+              });
+
+              legendSection.appendChild(toggleBtn);
+              legendSection.appendChild(legendList);
+              item.appendChild(legendSection);
+            }
+
             els.layerList.appendChild(item);
           });
         }
@@ -4220,6 +4732,9 @@
               const rec = addGeoJsonLayer(geojson, cfg.name, {
                 color: cfg.color,
                 opacity: cfg.opacity,
+                colorByFormation: cfg.colorByFormation,
+                isDefault: Boolean(cfg.isDefault),
+                locked: Boolean(cfg.locked),
                 exactName: true
               });
               if (rec) loadedCount++;

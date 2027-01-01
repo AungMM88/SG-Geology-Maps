@@ -1,5 +1,5 @@
 /* SG Geology Field Viewer — Lightweight Offline-First Service Worker */
-const SHELL_CACHE = "sg-geology-shell-v1";
+const SHELL_CACHE = "sg-geology-shell-v2";
 const DATA_CACHE = "sg-geology-data-v1";
 const CDN_CACHE = "sg-geology-cdn-v1";
 const TILE_CACHE = "sg-geology-tiles-v1";
